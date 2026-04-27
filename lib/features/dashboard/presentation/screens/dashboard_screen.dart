@@ -233,10 +233,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   palette: palette,
                   gradesState: gradesState,
                   onSetGoal: () => _showGoalDialog(context, ref, goal, palette),
+                  onPreviousPeriod: _previousPeriodIndex(gradesState) != null
+                      ? () => ref.read(gradesStateProvider.notifier).selectPeriod(
+                            gradesState.periods[_previousPeriodIndex(gradesState)!].codePeriode,
+                          )
+                      : null,
+                  onNextPeriod: _nextPeriodIndex(gradesState) != null
+                      ? () => ref.read(gradesStateProvider.notifier).selectPeriod(
+                            gradesState.periods[_nextPeriodIndex(gradesState)!].codePeriode,
+                          )
+                      : null,
+                  periodIndex: _currentPeriodIndex(gradesState),
+                  periodCount: gradesState.periods.length,
                 ),
               ),
 
               const SizedBox(height: ChanelTheme.spacing4),
+
+              // Bannière nouveau trimestre (aucune note pour la période sélectionnée)
+              if (gradesState.filteredGrades.isEmpty &&
+                  !gradesState.isLoading &&
+                  gradesState.periods.isNotEmpty) ...[
+                _NewPeriodBanner(periodName: periodName, palette: palette),
+                const SizedBox(height: ChanelTheme.spacing4),
+              ],
 
               // Alertes et notifications importantes (dynamique)
               ..._buildAlertCards(
@@ -295,6 +315,24 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ),
       ),
     );
+  }
+
+  int? _currentPeriodIndex(GradesState state) {
+    if (state.selectedPeriod == null) return null;
+    final idx = state.periods.indexWhere((p) => p.codePeriode == state.selectedPeriod);
+    return idx == -1 ? null : idx;
+  }
+
+  int? _previousPeriodIndex(GradesState state) {
+    final idx = _currentPeriodIndex(state);
+    if (idx == null || idx <= 0) return null;
+    return idx - 1;
+  }
+
+  int? _nextPeriodIndex(GradesState state) {
+    final idx = _currentPeriodIndex(state);
+    if (idx == null || idx >= state.periods.length - 1) return null;
+    return idx + 1;
   }
 
   void _showGoalDialog(BuildContext context, WidgetRef ref, double? currentGoal, AppColorPalette palette) {
@@ -578,12 +616,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget _buildRecentGrades(GradesState gradesState, AppColorPalette palette) {
     // Trier les notes par date de saisie décroissante (quand elles sont apparues)
     // pour afficher les notes les plus récemment ajoutées
-    final sortedGrades = List<GradeModel>.from(gradesState.grades)
+    final sortedGrades = List<GradeModel>.from(gradesState.filteredGrades)
       ..sort((a, b) {
-        // Utiliser dateSaisie en priorité, sinon date de l'examen
-        final dateA = a.dateSaisieTime ?? a.dateTime ?? DateTime(1900);
-        final dateB = b.dateSaisieTime ?? b.dateTime ?? DateTime(1900);
-        return dateB.compareTo(dateA); // Plus récentes en premier
+        // Trier par dateSaisie (date de publication par le prof), puis par id
+        // comme tiebreaker (id plus élevé = note plus récente dans l'API)
+        final dateA = a.dateSaisieTime ?? DateTime(1900);
+        final dateB = b.dateSaisieTime ?? DateTime(1900);
+        final cmp = dateB.compareTo(dateA);
+        if (cmp != 0) return cmp;
+        return b.id.compareTo(a.id);
       });
     final recentGrades = sortedGrades.take(5).toList();
 
@@ -681,6 +722,58 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Bannière affichée quand un nouveau trimestre vient de commencer (aucune note)
+class _NewPeriodBanner extends StatelessWidget {
+  final String? periodName;
+  final AppColorPalette palette;
+
+  const _NewPeriodBanner({required this.periodName, required this.palette});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(ChanelTheme.spacing4),
+      decoration: BoxDecoration(
+        color: palette.info.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(ChanelTheme.radiusLg),
+        border: Border.all(color: palette.info.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline, color: palette.info, size: 22),
+          const SizedBox(width: ChanelTheme.spacing3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  periodName != null
+                      ? 'Début de $periodName'
+                      : 'Nouveau trimestre',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Aucune note disponible pour le moment.\nElles apparaîtront ici dès que vos professeurs les auront saisies.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: palette.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -865,6 +958,10 @@ class _AverageCard extends StatelessWidget {
   final AppColorPalette palette;
   final GradesState gradesState;
   final VoidCallback onSetGoal;
+  final VoidCallback? onPreviousPeriod;
+  final VoidCallback? onNextPeriod;
+  final int? periodIndex;
+  final int periodCount;
 
   const _AverageCard({
     required this.average,
@@ -874,6 +971,10 @@ class _AverageCard extends StatelessWidget {
     required this.palette,
     required this.gradesState,
     required this.onSetGoal,
+    this.onPreviousPeriod,
+    this.onNextPeriod,
+    this.periodIndex,
+    this.periodCount = 0,
   });
 
   @override
@@ -897,7 +998,16 @@ class _AverageCard extends StatelessWidget {
       }
     }
 
-    return Container(
+    return GestureDetector(
+      onHorizontalDragEnd: (details) {
+        if (details.primaryVelocity == null) return;
+        if (details.primaryVelocity! < -200) {
+          onNextPeriod?.call();
+        } else if (details.primaryVelocity! > 200) {
+          onPreviousPeriod?.call();
+        }
+      },
+      child: Container(
       padding: const EdgeInsets.all(ChanelTheme.spacing4),
       decoration: BoxDecoration(
         color: palette.backgroundCard,
@@ -1079,8 +1189,49 @@ class _AverageCard extends StatelessWidget {
               ),
             ),
           ],
+
+          // Indicateurs de période (points) + flèches
+          if (periodCount > 1) ...[
+            const SizedBox(height: ChanelTheme.spacing2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.chevron_left,
+                  size: 16,
+                  color: onPreviousPeriod != null
+                      ? palette.textSecondary
+                      : palette.textTertiary.withValues(alpha: 0.3),
+                ),
+                const SizedBox(width: ChanelTheme.spacing2),
+                ...List.generate(periodCount, (i) {
+                  final isActive = i == periodIndex;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: isActive ? 16 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? palette.primary
+                          : palette.textTertiary.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(ChanelTheme.radiusFull),
+                    ),
+                  );
+                }),
+                const SizedBox(width: ChanelTheme.spacing2),
+                Icon(
+                  Icons.chevron_right,
+                  size: 16,
+                  color: onNextPeriod != null
+                      ? palette.textSecondary
+                      : palette.textTertiary.withValues(alpha: 0.3),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
-    );
+    ));
   }
 }

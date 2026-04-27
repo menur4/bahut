@@ -181,8 +181,9 @@ Minimal coverage. Only `test/widget_test.dart` exists. `mocktail` is available f
 
 ---
 
-## Recent History (as of v1.4.0)
+## Recent History (as of v1.5.0)
 
+- v1.5.0 — Swipe trimestres sur dashboard, bannière nouveau trimestre, bouton recalcul badges, fix tri notes
 - v1.4.0 — Détail des devoirs, nouvelle icône, fix badge Progression, badges rétroactifs
 - v1.3.0 — Carte moyenne swipeable, bannière nouveau trimestre, fix tri notes, fix badges streak
 - v1.2.2 — Multi-accounts, badges, router fixes

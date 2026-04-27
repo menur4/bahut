@@ -14,6 +14,16 @@ class ChangelogEntry {
 /// Historique des versions de Bahut
 const List<ChangelogEntry> appChangelog = [
   ChangelogEntry(
+    version: '1.3.0',
+    date: 'Mars 2026',
+    changes: [
+      'Navigation entre les trimestres en swipant la carte de moyenne',
+      'Message informatif quand aucune note n\'est disponible pour le trimestre en cours',
+      'Les dernières notes sont maintenant triées par date de réception',
+      'Correction des badges de régularité qui ne se débloquaient pas malgré des notes consécutives au-dessus de 12',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.2.2',
     date: 'Mars 2026',
     changes: [

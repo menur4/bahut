@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../domain/models/badge_model.dart';
+import '../../domain/services/streak_calculator.dart';
 import '../providers/badges_provider.dart';
+import '../../../grades/presentation/providers/grades_provider.dart';
 
 /// Grille des badges avec catégories
 class BadgesGrid extends ConsumerWidget {
@@ -49,6 +52,72 @@ class BadgesGrid extends ConsumerWidget {
               },
             );
           }),
+
+          // Bouton de recalcul discret (long press = diagnostic)
+          const SizedBox(height: ChanelTheme.spacing2),
+          Center(
+            child: GestureDetector(
+              onLongPress: () {
+                HapticFeedback.mediumImpact();
+                final grades = ref.read(gradesStateProvider).grades;
+                final report = generateStreakDiagnostic(grades);
+                Clipboard.setData(ClipboardData(text: report));
+                showDialog(
+                  context: context,
+                  builder: (_) => AlertDialog(
+                    backgroundColor: palette.backgroundCard,
+                    title: Text(
+                      'Diagnostic streak',
+                      style: ChanelTypography.titleSmall,
+                    ),
+                    content: SingleChildScrollView(
+                      child: SelectableText(
+                        report,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Fermer'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+              child: TextButton.icon(
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  ref.read(badgesProvider.notifier).checkAndUnlockBadges();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('Badges recalculés'),
+                      duration: const Duration(seconds: 2),
+                      backgroundColor: palette.backgroundCard,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+                icon: Icon(Icons.refresh, size: 14, color: palette.textMuted),
+                label: Text(
+                  'Recalculer les badges',
+                  style: ChanelTypography.labelSmall.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: ChanelTheme.spacing3,
+                    vertical: ChanelTheme.spacing2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: ChanelTheme.spacing4),
         ],
       ),
     );

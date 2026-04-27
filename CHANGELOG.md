@@ -1,5 +1,18 @@
 # Changelog — Bahut
 
+## [1.5.0] — 2026-04-27
+
+### Nouveautés
+- ✨ Navigation entre trimestres en swipant la carte de moyenne sur le dashboard
+- ✨ Bannière informative quand aucune note n'est disponible pour la période active
+- ✨ Bouton "Recalculer les badges" sur la page badges (appui long = diagnostic streak)
+
+### Corrections
+- 🐛 Tri des dernières notes par date de saisie + id (plus fiable que la date d'examen)
+- 🐛 Indicateurs visuels (points animés + flèches) pour le swipe de trimestres
+
+---
+
 ## [1.4.0] — 2026-03-14
 
 ### Nouveautés
