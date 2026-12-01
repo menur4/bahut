@@ -14,6 +14,19 @@ class ChangelogEntry {
 /// Historique des versions de Bahut
 const List<ChangelogEntry> appChangelog = [
   ChangelogEntry(
+    version: '1.6.0',
+    date: 'Décembre 2026',
+    changes: [
+      'Nouvelle interface « Sauge » : couleurs douces, nouvelle police, cartes arrondies et barre de navigation flottante',
+      'Accueil repensé : photo de l\'élève, courbe de la moyenne et tendance sur 30 jours',
+      'Rappels de devoirs la veille et de contrôles 2 jours avant (à activer dans les réglages)',
+      'Profil : chiffres clés et choix de l\'apparence clair / sombre',
+      'Plus besoin de refaire le QCM après une déconnexion',
+      'Moyennes de classe corrigées : elles ne s\'affichent plus quand l\'établissement ne les publie pas',
+      'Corrections : prénom et photo de l\'élève, notifications en arrière-plan, blocage au déverrouillage par empreinte',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.5.2',
     date: 'Décembre 2026',
     changes: [

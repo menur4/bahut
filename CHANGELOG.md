@@ -1,5 +1,27 @@
 # Changelog — Bahut
 
+## [1.6.0] — 2026-12-01
+
+### Nouveautés
+- 🎨 Nouvelle interface « Sauge » : thème par défaut vert sauge, police Urbanist, fond en dégradé, cartes arrondies, barre de navigation flottante (les autres thèmes restent disponibles)
+- 🎨 Tous les écrans refaits : connexion, verrouillage biométrique, accueil, Notes, Moyennes, Stats, Nouvelles notes, Devoirs, Planning, Profil et Réglages
+- ✨ Accueil : salutation avec la photo de l'élève, carte moyenne avec courbe d'évolution et tendance sur 30 jours, raccourcis
+- ✨ Rappels de devoirs (la veille vers 18 h) et de contrôles (2 jours avant et la veille), activables dans les réglages
+- ✨ Profil : chiffres clés de l'élève et choix de l'apparence (système, clair, sombre)
+- ✨ Fenêtre d'empreinte en français, avec le prénom de l'élève
+- ✨ Appareil de confiance conservé à la déconnexion, par compte : plus de QCM à la reconnexion
+
+### Corrections
+- 🐛 Moyennes de classe fausses : elles ne sont plus affichées quand l'établissement ne les publie pas, et sont calculées correctement (sur 20, avec coefficients) quand elles le sont
+- 🐛 Le prénom et la photo de l'élève s'affichent toujours (comptes à un seul enfant)
+- 🐛 Notifications de nouvelles notes en arrière-plan rétablies pour les comptes à un seul enfant
+- 🐛 Plus de blocage sur « Chargement de vos données » quand la fenêtre d'empreinte est annulée
+- 🐛 Notes déjà vues mémorisées par élève (plus de notifications en rafale en changeant d'élève)
+- 🐛 Widgets d'écran d'accueil Android de nouveau mis à jour
+- 🔒 Plus aucune donnée sensible dans les journaux de l'application
+
+---
+
 ## [1.5.2] — 2026-12-01
 
 ### Corrections

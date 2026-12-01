@@ -5,7 +5,7 @@
 **Bahut** is a Flutter mobile app that connects to the **École Directe** API (French education platform) to let students visualize their grades, schedule, homework, and school behavior.
 
 - **Package:** `com.frhamon.calcul_moyenne`
-- **Version:** 1.5.2+12
+- **Version:** 1.6.0+13
 - **Platforms:** iOS 14+, Android SDK 21+, Web, macOS, Linux, Windows
 - **Language:** French throughout (UI strings, comments, commit messages)
 - **Dart SDK:** ^3.10.7
@@ -25,9 +25,10 @@ lib/
 │   ├── errors/         # Freezed union Failure type
 │   ├── network/        # Dio API client with cookie/token management
 │   ├── services/       # background sync, notifications, calendar, widgets, etc.
-│   └── theme/          # 7 color palettes + auto-switching by time
+│   ├── theme/          # 8 palettes (Sauge par défaut) + auto-switching by time
+│   └── utils/          # logging (logs coupés en release), text_format
 ├── features/           # 16 feature modules (each has data/domain/presentation)
-├── shared/             # Shared widgets, animations, navigation
+├── shared/             # Shared widgets (soft_ui, floating_nav_bar, subject_icon), animations, navigation
 ├── router/             # GoRouter config
 ├── app.dart            # Root widget
 └── main.dart           # Entry point + service initialization
@@ -114,14 +115,16 @@ Generated files (`*.freezed.dart`, `*.g.dart`) — run `flutter pub run build_ru
 8. **Quick actions** — 3D Touch (iOS) / long press (Android)
 9. **iOS Spotlight** — Grade search integration
 10. **Background sync** — Workmanager, configurable 15 min–24 hours, new grade notifications
-11. **7 themes** — Classique, Océan, Forêt, Coucher de soleil, Lavande, Rose, Minuit; auto-switch by time
+11. **8 themes** — Sauge (défaut), Classique, Océan, Forêt, Coucher de soleil, Lavande, Rose, Minuit; auto-switch by time
 12. **Demo mode** — `demo@bahut.app` / `demo2024` for Play Store review
 
 ---
 
 ## Theming
 
-- `core/theme/app_themes.dart` — 7 theme definitions
+- `core/theme/app_themes.dart` — 8 theme definitions (Sauge par défaut, avec dégradé de fond `gradientTop`/`gradientBottom`)
+- Police **Urbanist** (assets/fonts/urbanist, OFL) pour toute l'app
+- Composants du style Sauge : `shared/widgets/soft_ui.dart` (SoftCard, TintedIcon, SectionTitle, RoundIconButton, PillSegmentedControl, SubPageScaffold, SoftListGroup/Tile), barre `floating_nav_bar.dart`, icônes de matières `subject_icon.dart`
 - `core/theme/chanel_colors.dart` — Custom palette
 - `core/theme/chanel_typography.dart` — Typography system
 - Grade colors: success (≥14), info (≥10), warning (≥8), error (<8)
@@ -181,8 +184,9 @@ Minimal coverage. Only `test/widget_test.dart` exists. `mocktail` is available f
 
 ---
 
-## Recent History (as of v1.5.2)
+## Recent History (as of v1.6.0)
 
+- v1.6.0 — Refonte UI « Sauge » (Urbanist, nav flottante, tous les écrans), rappels devoirs/contrôles, cn/cv par compte conservés à la déconnexion, fix moyennes de classe non publiées, fix élève unique non enregistré, fix blocage biométrie, logs coupés en release
 - v1.5.2 — Fix QCM « Token invalide » (token du corps de la réponse login), cn/cv dans `fa`, reconnexion arrière-plan limitée à 1 tentative
 - v1.5.1 — Version technique Play Store (build 11), contenu identique à la 1.5.0
 - v1.5.0 — Swipe trimestres sur dashboard, bannière nouveau trimestre, bouton recalcul badges, fix tri notes, écran « Nouvelles notes », notifications en arrière-plan (reconnexion auto)
