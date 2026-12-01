@@ -25,6 +25,17 @@ class WidgetIds {
   static const String androidHomeworkWidget = 'HomeworkWidgetProvider';
   static const String androidScheduleWidget = 'ScheduleWidgetProvider';
 
+  /// Package Kotlin des widgets (= namespace Gradle). Il diffère de
+  /// l'applicationId (com.famille.bahut) : sans nom qualifié, home_widget
+  /// cherche com.famille.bahut.XxxWidgetProvider → ClassNotFoundException.
+  static const String _androidPackage = 'com.famille.calcul_moyenne';
+  static const String androidAverageWidgetQualified =
+      '$_androidPackage.$androidAverageWidget';
+  static const String androidHomeworkWidgetQualified =
+      '$_androidPackage.$androidHomeworkWidget';
+  static const String androidScheduleWidgetQualified =
+      '$_androidPackage.$androidScheduleWidget';
+
   /// Clés de données partagées
   static const String keyGeneralAverage = 'general_average';
   static const String keyClassAverage = 'class_average';
@@ -184,6 +195,7 @@ class HomeWidgetService {
         await HomeWidget.updateWidget(
           name: WidgetIds.androidAverageWidget,
           androidName: WidgetIds.androidAverageWidget,
+          qualifiedAndroidName: WidgetIds.androidAverageWidgetQualified,
         );
       } else if (Platform.isIOS) {
         await HomeWidget.updateWidget(iOSName: 'AverageWidget');
@@ -236,6 +248,7 @@ class HomeWidgetService {
         await HomeWidget.updateWidget(
           name: WidgetIds.androidHomeworkWidget,
           androidName: WidgetIds.androidHomeworkWidget,
+          qualifiedAndroidName: WidgetIds.androidHomeworkWidgetQualified,
         );
       } else if (Platform.isIOS) {
         await HomeWidget.updateWidget(iOSName: 'HomeworkWidget');
@@ -307,6 +320,7 @@ class HomeWidgetService {
         await HomeWidget.updateWidget(
           name: WidgetIds.androidScheduleWidget,
           androidName: WidgetIds.androidScheduleWidget,
+          qualifiedAndroidName: WidgetIds.androidScheduleWidgetQualified,
         );
       } else if (Platform.isIOS) {
         await HomeWidget.updateWidget(iOSName: 'ScheduleWidget');

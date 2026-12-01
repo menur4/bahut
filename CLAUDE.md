@@ -258,7 +258,7 @@ npx -y @canva/cli@latest mcp
 
 ## Android Native (Kotlin)
 
-`android/app/src/main/kotlin/com/frhamon/calcul_moyenne/`
+`android/app/src/main/kotlin/com/famille/calcul_moyenne/` (package `com.famille.calcul_moyenne` = namespace Gradle, différent de l'applicationId `com.famille.bahut`)
 - `MainActivity.kt`
 - `HomeworkWidgetProvider.kt`
 - `AverageWidgetProvider.kt`
