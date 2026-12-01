@@ -11,6 +11,7 @@ import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/services/grade_arrival_store.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../../core/services/seen_grades_store.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/grade_model.dart';
 
@@ -389,26 +390,21 @@ class GradesNotifier extends StateNotifier<GradesState> {
       // La tâche d'arrière-plan met à jour les IDs vus depuis un autre isolate :
       // sans reload, le cache mémoire est périmé et la note serait re-notifiée
       await prefs.reload();
-      final seenIdsJson = prefs.getString(AppConstants.prefSeenGradeIds);
-      final seenIds = seenIdsJson != null
-          ? Set<int>.from(jsonDecode(seenIdsJson) as List)
-          : <int>{};
-
-      // Trouver les IDs des nouvelles notes
       final currentIds = grades.map((g) => g.id).toSet();
-      final newIds = currentIds.difference(seenIds);
+      // Notes déjà vues POUR CET ÉLÈVE (null = première synchronisation)
+      final seenIds =
+          await SeenGradesStore.read(prefs, selectedChild.id, currentIds);
 
-      // Mémoriser l'instant d'arrivée des nouvelles notes (sauf au tout premier
-      // chargement, où toutes les notes seraient considérées comme nouvelles)
-      if (seenIds.isNotEmpty) {
-        await GradeArrivalStore.recordArrivals(prefs, newIds);
-      }
+      // Première synchronisation de cet élève : rien n'est « nouveau »
+      // (sinon toutes ses notes seraient notifiées d'un coup)
+      final newIds =
+          seenIds == null ? <int>{} : currentIds.difference(seenIds);
+
+      // Mémoriser l'instant d'arrivée des nouvelles notes
+      await GradeArrivalStore.recordArrivals(prefs, newIds);
 
       // Sauvegarder tous les IDs comme vus
-      await prefs.setString(
-        AppConstants.prefSeenGradeIds,
-        jsonEncode(currentIds.toList()),
-      );
+      await SeenGradesStore.write(prefs, selectedChild.id, currentIds);
 
       // Envoyer une notification si de nouvelles notes
       if (newIds.isNotEmpty) {

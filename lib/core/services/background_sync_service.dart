@@ -14,6 +14,7 @@ import '../errors/exceptions.dart';
 import '../network/api_client.dart';
 import '../utils/logging.dart';
 import 'grade_arrival_store.dart';
+import 'seen_grades_store.dart';
 import 'trusted_device_store.dart';
 
 /// Fréquence de synchronisation en arrière-plan
@@ -232,18 +233,12 @@ Future<String> _checkNewGradesInBackground(SharedPreferences prefs) async {
     if (id != null) currentIds.add(id);
   }
 
-  // Comparer avec les IDs déjà vus
-  final seenIdsJson = prefs.getString(AppConstants.prefSeenGradeIds);
-  final seenIds = seenIdsJson != null
-      ? Set<int>.from((jsonDecode(seenIdsJson) as List).map((e) => e as int))
-      : <int>{};
+  // Comparer avec les notes déjà vues POUR CET ÉLÈVE
+  final seenIds = await SeenGradesStore.read(prefs, childId, currentIds);
 
-  // Premier passage (aucun historique) : ne pas notifier toutes les notes
-  if (seenIds.isEmpty) {
-    await prefs.setString(
-      AppConstants.prefSeenGradeIds,
-      jsonEncode(currentIds.toList()),
-    );
+  // Première synchronisation de cet élève : ne pas notifier toutes les notes
+  if (seenIds == null) {
+    await SeenGradesStore.write(prefs, childId, currentIds);
     return 'OK — ${currentIds.length} notes indexées';
   }
 
@@ -252,10 +247,7 @@ Future<String> _checkNewGradesInBackground(SharedPreferences prefs) async {
       '[BACKGROUND_SYNC] Seen: ${seenIds.length}, New: ${newIds.length}');
 
   if (newIds.isEmpty) {
-    await prefs.setString(
-      AppConstants.prefSeenGradeIds,
-      jsonEncode(currentIds.toList()),
-    );
+    await SeenGradesStore.write(prefs, childId, currentIds);
     return 'OK — aucune nouvelle note';
   }
 
@@ -283,20 +275,14 @@ Future<String> _checkNewGradesInBackground(SharedPreferences prefs) async {
 
   if (!notifyEnabled || !notificationsEnabled) {
     // Intentionnellement ignoré → on marque quand même comme vues
-    await prefs.setString(
-      AppConstants.prefSeenGradeIds,
-      jsonEncode(currentIds.toList()),
-    );
+    await SeenGradesStore.write(prefs, childId, currentIds);
     return 'OK — ${newIds.length} nouvelle(s) note(s), notifications désactivées';
   }
 
   await _showBackgroundNotification(newIds.length, gradesBySubject);
 
   // Marquer comme vues UNIQUEMENT après succès de la notification
-  await prefs.setString(
-    AppConstants.prefSeenGradeIds,
-    jsonEncode(currentIds.toList()),
-  );
+  await SeenGradesStore.write(prefs, childId, currentIds);
 
   return 'OK — ${newIds.length} nouvelle(s) note(s) notifiée(s)';
 }
