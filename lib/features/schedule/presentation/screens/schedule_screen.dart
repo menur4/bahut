@@ -1,10 +1,12 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_platform_widgets/flutter_platform_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/text_format.dart';
+import '../../../../shared/widgets/soft_ui.dart';
+import '../../../../shared/widgets/subject_icon.dart';
 import '../../../../core/services/share_service.dart';
 import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
@@ -129,89 +131,100 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   Widget build(BuildContext context) {
     final palette = ref.watch(currentPaletteProvider);
     final state = ref.watch(scheduleStateProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = palette.isDark;
+    final now = DateTime.now();
+    final isToday = state.selectedDate.year == now.year &&
+        state.selectedDate.month == now.month &&
+        state.selectedDate.day == now.day;
 
-    return PlatformScaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF0A0A0A)
-          : const Color(0xFFF5F5F7),
-      appBar: PlatformAppBar(
-        title: Text(
-          'Emploi du temps',
-          style: ChanelTypography.titleMedium.copyWith(
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
-          ),
-        ),
-        trailingActions: [
-          if (state.selectedDayCourses.isNotEmpty)
-            IconButton(
-              icon: Icon(Icons.share_outlined, color: palette.textSecondary),
-              tooltip: 'Partager la journée',
-              onPressed: _shareSchedule,
+    // Fond transparent : le dégradé est peint par MainScaffold
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Titre + actions
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 16, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Planning',
+                      style: TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (!isToday)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: TextButton(
+                        onPressed: () {
+                          ref.read(scheduleStateProvider.notifier).goToToday();
+                          ref.read(scheduleStateProvider.notifier).fetchSchedule();
+                        },
+                        style: TextButton.styleFrom(
+                          backgroundColor: palette.primary.withValues(alpha: 0.12),
+                          foregroundColor: palette.primaryDark,
+                          minimumSize: const Size(0, 40),
+                          shape: const StadiumBorder(),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        child: const Text(
+                          'Aujourd\'hui',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  if (state.selectedDayCourses.isNotEmpty)
+                    RoundIconButton(
+                      icon: Icons.ios_share_rounded,
+                      palette: palette,
+                      tooltip: 'Partager la journée',
+                      onPressed: _shareSchedule,
+                    ),
+                ],
+              ),
             ),
-        ],
-        material: (_, __) => MaterialAppBarData(
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-        ),
-        cupertino: (_, __) => CupertinoNavigationBarData(
-          border: null,
-          backgroundColor: Colors.transparent,
-        ),
-      ),
-      body: Column(
-        children: [
-          // Navigation semaine avec glassmorphism
-          _WeekNavigator(
-            selectedDate: state.selectedDate,
-            onPreviousWeek: () {
-              ref.read(scheduleStateProvider.notifier).previousWeek();
-              ref.read(scheduleStateProvider.notifier).fetchSchedule();
-            },
-            onNextWeek: () {
-              ref.read(scheduleStateProvider.notifier).nextWeek();
-              ref.read(scheduleStateProvider.notifier).fetchSchedule();
-            },
-            onToday: () {
-              ref.read(scheduleStateProvider.notifier).goToToday();
-              ref.read(scheduleStateProvider.notifier).fetchSchedule();
-            },
-            palette: palette,
-            isDark: isDark,
-          ),
 
-          // Sélecteur de jour avec flèches
-          _GlassDaySelector(
-            selectedDate: state.selectedDate,
-            onDaySelected: (date) {
-              ref.read(scheduleStateProvider.notifier).selectDate(date);
-            },
-            onPreviousDay: _goToPreviousDay,
-            onNextDay: _goToNextDay,
-            palette: palette,
-            isDark: isDark,
-          ),
-
-          // Contenu avec swipe
-          Expanded(
-            child: GestureDetector(
-              onHorizontalDragEnd: (details) {
-                if (details.primaryVelocity == null) return;
-                // Swipe vers la droite = jour précédent
-                if (details.primaryVelocity! > 300) {
-                  _goToPreviousDay();
-                }
-                // Swipe vers la gauche = jour suivant
-                else if (details.primaryVelocity! < -300) {
-                  _goToNextDay();
-                }
+            // Semaine : navigation + jours
+            _WeekCard(
+              selectedDate: state.selectedDate,
+              onPreviousWeek: () {
+                ref.read(scheduleStateProvider.notifier).previousWeek();
+                ref.read(scheduleStateProvider.notifier).fetchSchedule();
               },
-              child: _buildContent(state, palette, isDark),
+              onNextWeek: () {
+                ref.read(scheduleStateProvider.notifier).nextWeek();
+                ref.read(scheduleStateProvider.notifier).fetchSchedule();
+              },
+              onDaySelected: (date) {
+                ref.read(scheduleStateProvider.notifier).selectDate(date);
+              },
+              palette: palette,
             ),
-          ),
-        ],
+
+            // Cours du jour (balayer pour changer de jour)
+            Expanded(
+              child: GestureDetector(
+                onHorizontalDragEnd: (details) {
+                  if (details.primaryVelocity == null) return;
+                  if (details.primaryVelocity! > 300) {
+                    _goToPreviousDay();
+                  } else if (details.primaryVelocity! < -300) {
+                    _goToNextDay();
+                  }
+                },
+                child: _buildContent(state, palette, isDark),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -319,10 +332,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       onRefresh: _refresh,
       color: palette.primary,
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ChanelTheme.spacing4,
-          vertical: ChanelTheme.spacing3,
-        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index];
@@ -439,246 +449,175 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   }
 }
 
-/// Navigateur de semaine avec effet glass
-class _WeekNavigator extends StatelessWidget {
+/// Carte semaine : flèches de semaine, plage de dates, et les 7 jours
+class _WeekCard extends StatelessWidget {
   final DateTime selectedDate;
   final VoidCallback onPreviousWeek;
   final VoidCallback onNextWeek;
-  final VoidCallback onToday;
+  final ValueChanged<DateTime> onDaySelected;
   final AppColorPalette palette;
-  final bool isDark;
 
-  const _WeekNavigator({
+  const _WeekCard({
     required this.selectedDate,
     required this.onPreviousWeek,
     required this.onNextWeek,
-    required this.onToday,
+    required this.onDaySelected,
     required this.palette,
-    required this.isDark,
   });
 
-  String _formatWeekRange(DateTime date) {
-    final monday = date.subtract(Duration(days: date.weekday - 1));
-    final sunday = monday.add(const Duration(days: 6));
-    final format = DateFormat('d MMM', 'fr_FR');
-    return '${format.format(monday)} - ${format.format(sunday)}';
-  }
-
-  int _getWeekNumber(DateTime date) {
-    final firstDayOfYear = DateTime(date.year, 1, 1);
-    final daysDiff = date.difference(firstDayOfYear).inDays;
-    return ((daysDiff + firstDayOfYear.weekday - 1) / 7).ceil();
+  static int _weekNumber(DateTime date) {
+    // Numéro de semaine ISO 8601
+    final thursday = date.add(Duration(days: 4 - date.weekday));
+    final firstJan = DateTime(thursday.year, 1, 1);
+    return (thursday.difference(firstJan).inDays ~/ 7) + 1;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: ChanelTheme.spacing4,
-        vertical: ChanelTheme.spacing2,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: ChanelTheme.spacing2,
-              vertical: ChanelTheme.spacing2,
-            ),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.1)
-                    : Colors.white.withValues(alpha: 0.8),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final monday = DateTime(selectedDate.year, selectedDate.month,
+        selectedDate.day - (selectedDate.weekday - 1));
+    final days = List.generate(7, (i) => DateTime(monday.year, monday.month, monday.day + i));
+    final sunday = days.last;
+    final fmt = DateFormat('d MMM', 'fr_FR');
+    final range = monday.month == sunday.month
+        ? '${monday.day} – ${fmt.format(sunday)}'
+        : '${fmt.format(monday)} – ${fmt.format(sunday)}';
+    const letters = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+    final today = DateTime.now();
+
+    bool same(DateTime a, DateTime b) =>
+        a.year == b.year && a.month == b.month && a.day == b.day;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: SoftCard(
+        palette: palette,
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
+        child: Column(
+          children: [
+            Row(
               children: [
                 IconButton(
-                  icon: Icon(
-                    Icons.chevron_left,
-                    color: palette.textPrimary,
-                  ),
                   onPressed: onPreviousWeek,
+                  tooltip: 'Semaine précédente',
+                  icon: Icon(Icons.chevron_left_rounded, color: palette.textPrimary),
                 ),
-                GestureDetector(
-                  onTap: onToday,
+                Expanded(
                   child: Column(
                     children: [
                       Text(
-                        _formatWeekRange(selectedDate),
-                        style: ChanelTypography.titleSmall.copyWith(
-                          fontWeight: FontWeight.w600,
+                        range,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: palette.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 2),
                       Text(
-                        'Semaine ${_getWeekNumber(selectedDate)}',
-                        style: ChanelTypography.labelSmall.copyWith(
-                          color: palette.textSecondary,
-                          fontSize: 11,
-                        ),
+                        'Semaine ${_weekNumber(monday)}',
+                        style: TextStyle(fontSize: 13, color: palette.textSecondary),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  icon: Icon(
-                    Icons.chevron_right,
-                    color: palette.textPrimary,
-                  ),
                   onPressed: onNextWeek,
+                  tooltip: 'Semaine suivante',
+                  icon: Icon(Icons.chevron_right_rounded, color: palette.textPrimary),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: same(days[i], selectedDate),
+                      label: DateFormat('EEEE d MMMM', 'fr_FR').format(days[i]),
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onDaySelected(days[i]),
+                        child: _DayPill(
+                          letter: letters[i],
+                          day: days[i].day,
+                          selected: same(days[i], selectedDate),
+                          isToday: same(days[i], today),
+                          isWeekend: i >= 5,
+                          palette: palette,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Sélecteur de jour avec effet glass
-class _GlassDaySelector extends StatelessWidget {
-  final DateTime selectedDate;
-  final Function(DateTime) onDaySelected;
-  final VoidCallback onPreviousDay;
-  final VoidCallback onNextDay;
+class _DayPill extends StatelessWidget {
+  final String letter;
+  final int day;
+  final bool selected;
+  final bool isToday;
+  final bool isWeekend;
   final AppColorPalette palette;
-  final bool isDark;
 
-  const _GlassDaySelector({
-    required this.selectedDate,
-    required this.onDaySelected,
-    required this.onPreviousDay,
-    required this.onNextDay,
+  const _DayPill({
+    required this.letter,
+    required this.day,
+    required this.selected,
+    required this.isToday,
+    required this.isWeekend,
     required this.palette,
-    required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
-    final monday = selectedDate.subtract(Duration(days: selectedDate.weekday - 1));
-    final days = List.generate(7, (i) => monday.add(Duration(days: i)));
-    final dayNames = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-    final today = DateTime.now();
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: ChanelTheme.spacing2),
-      padding: const EdgeInsets.symmetric(vertical: ChanelTheme.spacing2),
-      child: Row(
-        children: [
-          // Flèche gauche
-          GestureDetector(
-            onTap: onPreviousDay,
-            child: Container(
-              width: 32,
-              height: 48,
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.03),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.chevron_left,
-                color: palette.textSecondary,
-                size: 20,
-              ),
-            ),
-          ),
-
-          // Jours de la semaine
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: List.generate(7, (index) {
-          final day = days[index];
-          final isSelected = day.day == selectedDate.day &&
-              day.month == selectedDate.month &&
-              day.year == selectedDate.year;
-          final isToday = day.day == today.day &&
-              day.month == today.month &&
-              day.year == today.year;
-          final isWeekend = index >= 5;
-
-          return GestureDetector(
-            onTap: () => onDaySelected(day),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 44,
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? palette.primary
-                    : isToday
-                        ? palette.primary.withValues(alpha: 0.15)
-                        : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    dayNames[index],
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: isSelected
-                          ? Colors.white
-                          : isWeekend
-                              ? palette.textMuted
-                              : palette.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${day.day}',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: isSelected || isToday
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: isSelected
-                          ? Colors.white
-                          : isWeekend
-                              ? palette.textMuted
-                              : palette.textPrimary,
-                    ),
-                  ),
-                ],
+    final fg = selected
+        ? palette.textInverse
+        : isWeekend
+            ? palette.textTertiary
+            : palette.textPrimary;
+    return Center(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 42,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected
+              ? palette.primary
+              : isToday
+                  ? palette.primary.withValues(alpha: 0.12)
+                  : Colors.transparent,
+          borderRadius: BorderRadius.circular(21),
+        ),
+        child: Column(
+          children: [
+            Text(
+              letter,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: selected ? palette.textInverse : palette.textSecondary,
               ),
             ),
-          );
-        }),
-            ),
-          ),
-
-          // Flèche droite
-          GestureDetector(
-            onTap: onNextDay,
-            child: Container(
-              width: 32,
-              height: 48,
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.03),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.chevron_right,
-                color: palette.textSecondary,
-                size: 20,
+            const SizedBox(height: 4),
+            Text(
+              '$day',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: selected || isToday ? FontWeight.w800 : FontWeight.w600,
+                color: fg,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -698,276 +637,109 @@ class _GlassCourseCard extends StatelessWidget {
     required this.isDark,
   });
 
-  Color get _courseColor {
-    if (course.isAnnule) return const Color(0xFFE57373);
-    if (course.isModifie) return const Color(0xFFFFB74D);
-
-    // Couleur depuis l'API si disponible
-    final colorStr = course.color;
-    if (colorStr != null && colorStr.isNotEmpty) {
-      try {
-        final hex = colorStr.replaceAll('#', '');
-        final baseColor = Color(int.parse('FF$hex', radix: 16));
-        // Désaturer légèrement la couleur
-        final hsl = HSLColor.fromColor(baseColor);
-        return hsl.withSaturation((hsl.saturation * 0.6).clamp(0.0, 1.0)).toColor();
-      } catch (_) {}
-    }
-
-    return SubjectColors.getColor(course.displayMatiere);
-  }
-
   @override
   Widget build(BuildContext context) {
     final hasContent = course.contenuDeSeance;
     final hasHomework = course.devoirAFaire;
-    final color = _courseColor;
+    final visual = subjectVisual('', course.displayMatiere, palette);
+    final iconColor = course.isAnnule ? palette.error : visual.color;
+    final place = [
+      if (course.displayProf.isNotEmpty) prettyPersonName(course.displayProf),
+      if (course.salle != null && course.salle!.isNotEmpty) course.salle!,
+    ].join(' · ');
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: ChanelTheme.spacing3),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-            child: Container(
-              padding: const EdgeInsets.all(ChanelTheme.spacing4),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.75),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : Colors.white.withValues(alpha: 0.9),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                    blurRadius: 20,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SoftCard(
+        palette: palette,
+        onTap: onTap,
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Horaires
+            SizedBox(
+              width: 50,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // En-tête : horaire + indicateur couleur
-                  Row(
-                    children: [
-                      // Indicateur de couleur (cercle)
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: color.withValues(alpha: 0.4),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      // Horaires
-                      Text(
-                        '${course.startTimeFormatted} – ${course.endTimeFormatted}',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: palette.textSecondary,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                      const Spacer(),
-                      // Badges état
-                      if (course.isAnnule)
-                        _StatusBadge(
-                          label: 'Annulé',
-                          color: const Color(0xFFE57373),
-                          isDark: isDark,
-                        ),
-                      if (course.isModifie && !course.isAnnule)
-                        _StatusBadge(
-                          label: 'Modifié',
-                          color: const Color(0xFFFFB74D),
-                          isDark: isDark,
-                        ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Nom de la matière
                   Text(
-                    course.displayMatiere,
+                    course.startTimeFormatted,
                     style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
                       color: palette.textPrimary,
-                      decoration: course.isAnnule
-                          ? TextDecoration.lineThrough
-                          : null,
-                      decorationColor: palette.textMuted,
                     ),
                   ),
-
-                  const SizedBox(height: 8),
-
-                  // Prof et salle
-                  Row(
-                    children: [
-                      if (course.displayProf.isNotEmpty) ...[
-                        Icon(
-                          Icons.person_outline,
-                          size: 16,
-                          color: palette.textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          course.displayProf,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ],
-                      if (course.displayProf.isNotEmpty &&
-                          course.salle != null &&
-                          course.salle!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Text(
-                            '•',
-                            style: TextStyle(color: palette.textMuted),
-                          ),
-                        ),
-                      if (course.salle != null && course.salle!.isNotEmpty) ...[
-                        Icon(
-                          Icons.location_on_outlined,
-                          size: 16,
-                          color: palette.textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          course.salle!,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ],
+                  Text(
+                    course.endTimeFormatted,
+                    style: TextStyle(fontSize: 13, color: palette.textTertiary),
                   ),
-
-                  // Indicateurs contenu/devoirs
-                  if (hasContent || hasHomework) ...[
-                    const SizedBox(height: 12),
-                    Row(
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            TintedIcon(icon: visual.icon, color: iconColor, size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    prettySubject(course.displayMatiere),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: course.isAnnule ? palette.textTertiary : palette.textPrimary,
+                      decoration: course.isAnnule ? TextDecoration.lineThrough : null,
+                      decorationColor: palette.textTertiary,
+                    ),
+                  ),
+                  if (place.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      place,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: palette.textSecondary),
+                    ),
+                  ],
+                  if (course.isAnnule || course.isModifie || hasContent || hasHomework) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
-                        if (hasContent)
-                          _ContentBadge(
-                            icon: Icons.article_outlined,
-                            label: 'Contenu',
-                            color: const Color(0xFF7BA7BC),
-                            isDark: isDark,
-                          ),
-                        if (hasContent && hasHomework)
-                          const SizedBox(width: 8),
-                        if (hasHomework)
-                          _ContentBadge(
-                            icon: Icons.edit_note,
-                            label: 'Devoir',
-                            color: const Color(0xFFD4A574),
-                            isDark: isDark,
-                          ),
+                        if (course.isAnnule)
+                          _tag('Annulé', palette.error)
+                        else if (course.isModifie)
+                          _tag('Modifié', palette.warning),
+                        if (hasContent) _tag('Contenu', palette.info),
+                        if (hasHomework) _tag('Devoir', palette.accent),
                       ],
                     ),
                   ],
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
-}
 
-/// Badge de statut (Annulé/Modifié)
-class _StatusBadge extends StatelessWidget {
-  final String label;
-  final Color color;
-  final bool isDark;
-
-  const _StatusBadge({
-    required this.label,
-    required this.color,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _tag(String label, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.2 : 0.15),
-        borderRadius: BorderRadius.circular(8),
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-/// Badge de contenu (Contenu/Devoir)
-class _ContentBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final bool isDark;
-
-  const _ContentBadge({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.15 : 0.12),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-          ),
-        ],
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
       ),
     );
   }
@@ -1036,10 +808,8 @@ class _GlassCourseDetailsSheetState extends ConsumerState<_GlassCourseDetailsShe
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
       decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF1A1A1A)
-            : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        color: palette.backgroundCard,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1257,7 +1027,7 @@ class _DetailSection extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               height: 1.5,
-              color: isDark ? Colors.white : Colors.black87,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ),

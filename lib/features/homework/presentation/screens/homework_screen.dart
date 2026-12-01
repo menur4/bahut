@@ -7,7 +7,10 @@ import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/utils/text_format.dart';
 import '../../../../shared/widgets/skeleton_widgets.dart';
+import '../../../../shared/widgets/soft_ui.dart';
+import '../../../../shared/widgets/subject_icon.dart';
 import '../../data/models/homework_model.dart';
 import '../providers/homework_provider.dart';
 
@@ -55,40 +58,38 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
     final palette = ref.watch(currentPaletteProvider);
     final state = ref.watch(homeworkStateProvider);
 
-    return PlatformScaffold(
-      backgroundColor: palette.backgroundSecondary,
-      appBar: PlatformAppBar(
-        title: Text(
-          'DEVOIRS',
-          style: ChanelTypography.titleMedium.copyWith(
-            letterSpacing: ChanelTypography.letterSpacingWider,
-            color: palette.textPrimary,
-          ),
-        ),
-        trailingActions: [
-          PlatformIconButton(
-            icon: Icon(
-              _showCompleted ? Icons.check_circle : Icons.check_circle_outline,
-              color: _showCompleted ? palette.success : palette.textMuted,
+    // Fond transparent : le dégradé est peint par MainScaffold
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Text(
+                'Devoirs',
+                style: TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  color: palette.textPrimary,
+                ),
+              ),
             ),
-            onPressed: () {
-              setState(() {
-                _showCompleted = !_showCompleted;
-              });
-            },
-          ),
-        ],
-        material: (_, __) => MaterialAppBarData(
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: palette.backgroundPrimary,
-        ),
-        cupertino: (_, __) => CupertinoNavigationBarData(
-          border: null,
-          backgroundColor: palette.backgroundPrimary,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: PillSegmentedControl(
+                labels: const ['À faire', 'Tout'],
+                selectedIndex: _showCompleted ? 1 : 0,
+                onChanged: (i) => setState(() => _showCompleted = i == 1),
+                palette: palette,
+              ),
+            ),
+            Expanded(child: _buildBody(state, palette)),
+          ],
         ),
       ),
-      body: _buildBody(state, palette),
     );
   }
 
@@ -157,10 +158,13 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
       onRefresh: _refresh,
       color: palette.primary,
       child: ListView.builder(
-        padding: const EdgeInsets.all(ChanelTheme.spacing4),
-        itemCount: filteredDates.length,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        itemCount: filteredDates.length + 1,
         itemBuilder: (context, index) {
-          final dateStr = filteredDates.keys.elementAt(index);
+          if (index == 0) {
+            return _HomeworkSummary(data: data, palette: palette);
+          }
+          final dateStr = filteredDates.keys.elementAt(index - 1);
           final homeworks = filteredDates[dateStr]!;
           return _DateSection(
             dateStr: dateStr,
@@ -261,33 +265,31 @@ class _DateSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(
-            bottom: ChanelTheme.spacing2,
-            top: ChanelTheme.spacing2,
-          ),
+          padding: const EdgeInsets.only(left: 4, top: 12, bottom: 10),
           child: Row(
             children: [
               Text(
                 _formatDate(dateStr).toUpperCase(),
-                style: ChanelTypography.labelMedium.copyWith(
-                  letterSpacing: ChanelTypography.letterSpacingWider,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
                   color: isOverdue ? palette.error : palette.textTertiary,
                 ),
               ),
               if (isOverdue) ...[
-                const SizedBox(width: ChanelTheme.spacing2),
+                const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: ChanelTheme.spacing2,
-                    vertical: 2,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: palette.error.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(ChanelTheme.radiusSm),
+                    color: palette.error.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     'En retard',
-                    style: ChanelTypography.labelSmall.copyWith(
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                       color: palette.error,
                     ),
                   ),
@@ -301,7 +303,7 @@ class _DateSection extends ConsumerWidget {
           palette: palette,
           onTap: () => _showDetail(context, homework, palette, ref),
         )),
-        const SizedBox(height: ChanelTheme.spacing3),
+        const SizedBox(height: 4),
       ],
     );
   }
@@ -318,169 +320,216 @@ class _HomeworkCard extends StatelessWidget {
     required this.onTap,
   });
 
-  Color _getMatiereColor(String? matiere) {
-    if (matiere == null) return palette.textSecondary;
+  @override
+  Widget build(BuildContext context) {
+    final subject = homework.matiere ?? 'Matière';
+    final visual = subjectVisual(homework.codeMatiere ?? '', subject, palette);
+    final done = homework.effectue;
+    final preview = homework.contenu.trim();
 
-    final m = matiere.toLowerCase();
-    if (m.contains('math')) return const Color(0xFF4CAF50);
-    if (m.contains('français') || m.contains('francais')) {
-      return const Color(0xFF2196F3);
-    }
-    if (m.contains('anglais')) return const Color(0xFFE91E63);
-    if (m.contains('histoire') || m.contains('géo')) {
-      return const Color(0xFFFF9800);
-    }
-    if (m.contains('physique') || m.contains('chimie')) {
-      return const Color(0xFF9C27B0);
-    }
-    if (m.contains('svt') || m.contains('bio')) return const Color(0xFF4CAF50);
-    if (m.contains('sport') || m.contains('eps')) return const Color(0xFFFF5722);
-
-    return palette.textSecondary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SoftCard(
+        palette: palette,
+        onTap: onTap,
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Opacity(
+              opacity: done ? 0.5 : 1,
+              child: TintedIcon(icon: visual.icon, color: visual.color, size: 46),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    prettySubject(subject),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: done ? palette.textTertiary : palette.textPrimary,
+                      decoration: done ? TextDecoration.lineThrough : null,
+                      decorationColor: palette.textTertiary,
+                    ),
+                  ),
+                  if (preview.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      preview,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: palette.textSecondary,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                  if (homework.isInterrogation || homework.rendpieces) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        if (homework.isInterrogation)
+                          _Chip(
+                            label: 'Contrôle',
+                            color: palette.warning,
+                          ),
+                        if (homework.rendpieces)
+                          _Chip(
+                            label: 'À rendre',
+                            color: palette.info,
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            // Coche : pleine si effectué
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done ? palette.primary : Colors.transparent,
+                border: done
+                    ? null
+                    : Border.all(color: palette.borderMedium, width: 1.5),
+              ),
+              child: done
+                  ? Icon(Icons.check_rounded, size: 20, color: palette.textInverse)
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
   }
+}
+
+/// Petite étiquette colorée (« Contrôle », « À rendre »)
+class _Chip extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _Chip({required this.label, required this.color});
 
   @override
   Widget build(BuildContext context) {
-    final color = _getMatiereColor(homework.matiere);
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-      margin: const EdgeInsets.only(bottom: ChanelTheme.spacing2),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-        border: Border.all(
-          color: homework.effectue
-              ? palette.success.withValues(alpha: 0.3)
-              : palette.borderLight,
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: color,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.all(ChanelTheme.spacing3),
-            decoration: BoxDecoration(
-              color: homework.effectue
-                  ? palette.success.withValues(alpha: 0.05)
-                  : null,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(ChanelTheme.radiusMd),
-                topRight: Radius.circular(ChanelTheme.radiusMd),
-              ),
-            ),
-            child: Row(
+    );
+  }
+}
+
+/// Synthèse : devoirs à faire, contrôles à venir, progression
+class _HomeworkSummary extends StatelessWidget {
+  final HomeworkData data;
+  final AppColorPalette palette;
+
+  const _HomeworkSummary({required this.data, required this.palette});
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime.now();
+    final start = DateTime(today.year, today.month, today.day);
+    final upcoming = data.homeworks.where((h) {
+      final due = h.dueDate;
+      return due != null && !due.isBefore(start);
+    }).toList();
+    final done = upcoming.where((h) => h.effectue).length;
+    final todo = upcoming.length - done;
+    final tests = upcoming.where((h) => h.isInterrogation && !h.effectue).length;
+    final progress = upcoming.isEmpty ? 1.0 : done / upcoming.length;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SoftCard(
+        palette: palette,
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Container(
-                  width: 4,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+                TintedIcon(
+                  icon: Icons.menu_book_rounded,
+                  color: palette.primary,
+                  size: 44,
                 ),
-                const SizedBox(width: ChanelTheme.spacing3),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        homework.matiere ?? 'Matière',
-                        style: ChanelTypography.bodyLarge.copyWith(
-                          fontWeight: FontWeight.w600,
-                          decoration: homework.effectue
-                              ? TextDecoration.lineThrough
-                              : null,
-                          color: homework.effectue
-                              ? palette.textMuted
-                              : palette.textPrimary,
+                        todo == 0
+                            ? 'Tout est fait 🎉'
+                            : '$todo devoir${todo > 1 ? 's' : ''} à faire',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: palette.textPrimary,
                         ),
                       ),
-                      if (homework.isInterrogation)
-                        Container(
-                          margin: const EdgeInsets.only(top: ChanelTheme.spacing1),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: ChanelTheme.spacing2,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: palette.warning.withValues(alpha: 0.1),
-                            borderRadius:
-                                BorderRadius.circular(ChanelTheme.radiusSm),
-                          ),
-                          child: Text(
-                            'Évaluation',
-                            style: ChanelTypography.labelSmall.copyWith(
-                              color: palette.warning,
-                            ),
-                          ),
+                      Text(
+                        tests == 0
+                            ? 'Aucun contrôle à venir'
+                            : '$tests contrôle${tests > 1 ? 's' : ''} à venir',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: tests == 0
+                              ? palette.textSecondary
+                              : palette.warning,
+                          fontWeight:
+                              tests == 0 ? FontWeight.w400 : FontWeight.w600,
                         ),
+                      ),
                     ],
                   ),
                 ),
-                if (homework.effectue)
-                  Icon(
-                    Icons.check_circle,
-                    color: palette.success,
-                    size: 24,
+                Text(
+                  '$done/${upcoming.length}',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: palette.primary,
                   ),
+                ),
               ],
             ),
-          ),
-
-          // Contenu
-          if (homework.contenu.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                ChanelTheme.spacing4,
-                0,
-                ChanelTheme.spacing4,
-                ChanelTheme.spacing3,
-              ),
-              child: Text(
-                homework.contenu,
-                style: ChanelTypography.bodyMedium.copyWith(
-                  color: homework.effectue
-                      ? palette.textMuted
-                      : palette.textSecondary,
-                ),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                backgroundColor: palette.textPrimary.withValues(alpha: 0.06),
+                valueColor: AlwaysStoppedAnimation(palette.primary),
               ),
             ),
-
-          // Footer avec indicateur de pièces jointes
-          if (homework.rendpieces)
-            Container(
-              padding: const EdgeInsets.all(ChanelTheme.spacing3),
-              decoration: BoxDecoration(
-                color: palette.backgroundTertiary,
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(ChanelTheme.radiusMd),
-                  bottomRight: Radius.circular(ChanelTheme.radiusMd),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.attach_file,
-                    size: 16,
-                    color: palette.textSecondary,
-                  ),
-                  const SizedBox(width: ChanelTheme.spacing2),
-                  Text(
-                    'Travail à rendre',
-                    style: ChanelTypography.labelSmall.copyWith(
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
     );
   }
 }
