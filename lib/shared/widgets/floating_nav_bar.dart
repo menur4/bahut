@@ -44,11 +44,11 @@ class FloatingNavBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Container(
-          height: 68,
-          padding: const EdgeInsets.all(6),
+          height: 72,
+          padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
             color: palette.backgroundCard,
-            borderRadius: BorderRadius.circular(34),
+            borderRadius: BorderRadius.circular(36),
             border: Border.all(
               color: palette.borderLight.withValues(alpha: 0.7),
             ),
@@ -60,7 +60,9 @@ class FloatingNavBar extends StatelessWidget {
               ),
             ],
           ),
+          // stretch : la pastille active occupe toute la hauteur de la barre
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < items.length; i++)
                 _NavButton(
@@ -95,7 +97,7 @@ class _NavButton extends StatelessWidget {
     final fg = selected ? palette.textInverse : palette.textSecondary;
 
     return Expanded(
-      flex: selected ? 5 : 3,
+      flex: selected ? 6 : 3,
       child: Semantics(
         button: true,
         selected: selected,
@@ -110,20 +112,21 @@ class _NavButton extends StatelessWidget {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
               curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 color: selected ? palette.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(29),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     selected ? item.activeIcon : item.icon,
-                    size: 24,
+                    size: 26,
                     color: fg,
                   ),
                   if (selected) ...[
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         item.label,
@@ -131,7 +134,7 @@ class _NavButton extends StatelessWidget {
                         overflow: TextOverflow.fade,
                         softWrap: false,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: fg,
                         ),
