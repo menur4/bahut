@@ -5,7 +5,7 @@
 **Bahut** is a Flutter mobile app that connects to the **École Directe** API (French education platform) to let students visualize their grades, schedule, homework, and school behavior.
 
 - **Package:** `com.frhamon.calcul_moyenne`
-- **Version:** 1.5.1+11
+- **Version:** 1.5.2+12
 - **Platforms:** iOS 14+, Android SDK 21+, Web, macOS, Linux, Windows
 - **Language:** French throughout (UI strings, comments, commit messages)
 - **Dart SDK:** ^3.10.7
@@ -181,8 +181,9 @@ Minimal coverage. Only `test/widget_test.dart` exists. `mocktail` is available f
 
 ---
 
-## Recent History (as of v1.5.1)
+## Recent History (as of v1.5.2)
 
+- v1.5.2 — Fix QCM « Token invalide » (token du corps de la réponse login), cn/cv dans `fa`, reconnexion arrière-plan limitée à 1 tentative
 - v1.5.1 — Version technique Play Store (build 11), contenu identique à la 1.5.0
 - v1.5.0 — Swipe trimestres sur dashboard, bannière nouveau trimestre, bouton recalcul badges, fix tri notes, écran « Nouvelles notes », notifications en arrière-plan (reconnexion auto)
 - v1.4.0 — Détail des devoirs, nouvelle icône, fix badge Progression, badges rétroactifs

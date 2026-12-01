@@ -14,6 +14,36 @@ class ChangelogEntry {
 /// Historique des versions de Bahut
 const List<ChangelogEntry> appChangelog = [
   ChangelogEntry(
+    version: '1.5.2',
+    date: 'Décembre 2026',
+    changes: [
+      'Correction de la connexion : le QCM de vérification École Directe se charge de nouveau',
+      'Votre téléphone est mémorisé comme appareil de confiance pour éviter de refaire le QCM à chaque connexion',
+      'Synchronisation en arrière-plan plus prudente : en cas d\'échec de reconnexion, elle se met en pause jusqu\'à votre prochaine connexion (évite le blocage du compte)',
+      'Message d\'erreur plus précis en cas de problème de connexion',
+    ],
+  ),
+  ChangelogEntry(
+    version: '1.5.0',
+    date: 'Décembre 2026',
+    changes: [
+      'Nouvel écran « Nouvelles notes » : les notes dans l\'ordre où elles arrivent, groupées par jour, avec les nouveautés depuis votre dernière visite (bouton « Tout voir » sur l\'accueil)',
+      'Toucher une notification de note ouvre directement l\'écran « Nouvelles notes »',
+      'Les notifications de nouvelles notes fonctionnent en arrière-plan, sans ouvrir l\'application',
+      'Suivi de la dernière vérification en arrière-plan dans les réglages',
+      'Bouton « Recalculer les badges » sur la page des badges',
+    ],
+  ),
+  ChangelogEntry(
+    version: '1.4.0',
+    date: 'Mars 2026',
+    changes: [
+      'Détail des devoirs : touchez un devoir pour voir son contenu complet',
+      'Nouvelle icône de l\'application',
+      'Correction du badge « Progression »',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.3.0',
     date: 'Mars 2026',
     changes: [

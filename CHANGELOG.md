@@ -1,5 +1,15 @@
 # Changelog — Bahut
 
+## [1.5.2] — 2026-12-01
+
+### Corrections
+- 🐛 Connexion : le QCM de double authentification ne se chargeait plus (« Token invalide ! ») — le jeton renvoyé par École Directe est désormais correctement utilisé
+- 🐛 Appareil de confiance (cn/cv) envoyé dans le format attendu par École Directe, pour ne plus redemander le QCM à chaque connexion
+- 🐛 Synchronisation en arrière-plan : une seule tentative de reconnexion automatique, puis pause jusqu'à la prochaine connexion dans l'app (évite le blocage du compte École Directe)
+- 🐛 Message d'erreur du QCM plus précis (raison renvoyée par École Directe)
+
+---
+
 ## [1.5.1] — 2026-12-01
 
 ### Publication
