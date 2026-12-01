@@ -32,6 +32,9 @@ dependencies:
 
   # Authentification biométrique
   local_auth: ^2.3.0
+  # Textes de la fenêtre d'empreinte système (Android / iOS)
+  local_auth_android: ^1.0.56
+  local_auth_darwin: ^1.6.1
 
   # Utilities
   freezed_annotation: ^2.4.4
