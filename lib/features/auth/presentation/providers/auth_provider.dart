@@ -400,9 +400,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
     } catch (e) {
       print('[AUTH] Erreur QCM: $e');
+      // Afficher la raison réelle (message École Directe) plutôt qu'un message générique
+      final detail = switch (e) {
+        AuthException(:final message) => message,
+        ServerException(:final message) => message,
+        NetworkException() => 'problème de connexion réseau',
+        _ => e.toString(),
+      };
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Erreur lors de la récupération du QCM',
+        errorMessage: 'Impossible de récupérer le QCM : $detail',
       );
     }
   }
@@ -496,6 +503,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String password,
   ) async {
     print('[AUTH] Token présent: ${response['token']?.toString().isNotEmpty ?? false}');
+
+    // Connexion réussie : réautoriser les reconnexions en arrière-plan
+    final syncPrefs = await SharedPreferences.getInstance();
+    await syncPrefs.remove(AppConstants.prefBackgroundReloginBlocked);
 
     // Extraire les comptes depuis la réponse brute
     final data = response['data'] as Map<String, dynamic>?;

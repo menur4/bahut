@@ -113,12 +113,23 @@ Future<Map<String, dynamic>> _fetchGradesInBackground(
 
 /// Refait un login complet (GTK + identifiants + cn/cv) depuis l'arrière-plan.
 /// Retourne null en cas de succès, sinon un message décrivant l'échec.
+///
+/// Une seule tentative : en cas d'échec, les reconnexions en arrière-plan sont
+/// suspendues jusqu'à la prochaine connexion réussie dans l'app. École Directe
+/// bloque le compte après plusieurs tentatives infructueuses.
 Future<String?> _reloginInBackground(
   ApiClient api,
   FlutterSecureStorage secureStorage,
+  SharedPreferences prefs,
   String username,
   String password,
 ) async {
+  const blockedMessage =
+      'Reconnexion automatique suspendue — reconnectez-vous dans l\'app';
+  if (prefs.getBool(AppConstants.prefBackgroundReloginBlocked) ?? false) {
+    return blockedMessage;
+  }
+
   final cn = await secureStorage.read(key: AppConstants.secureStorageDeviceCn);
   final cv = await secureStorage.read(key: AppConstants.secureStorageDeviceCv);
 
@@ -135,12 +146,13 @@ Future<String?> _reloginInBackground(
   );
 
   final code = response['code'] as int?;
-  if (code == 250) {
-    // Les jetons cn/cv ne suffisent plus : le QCM doit être fait dans l'app
-    return 'Double authentification requise — ouvrez l\'app';
-  }
   if (code != 200) {
-    return 'Reconnexion refusée (code $code)';
+    // 250 = QCM requis (appareil non reconnu), autre = refus.
+    // Dans tous les cas : ne plus réessayer automatiquement.
+    await prefs.setBool(AppConstants.prefBackgroundReloginBlocked, true);
+    return code == 250
+        ? 'Double authentification requise — ouvrez l\'app'
+        : 'Reconnexion refusée (code $code) — reconnectez-vous dans l\'app';
   }
 
   final token = response['token'] as String? ?? '';
@@ -193,8 +205,8 @@ Future<String> _checkNewGradesInBackground(SharedPreferences prefs) async {
   } on AuthException catch (e) {
     if (!e.isTokenExpired) rethrow;
     debugPrint('[BACKGROUND_SYNC] Token expired, re-login...');
-    final failure =
-        await _reloginInBackground(api, secureStorage, username, password);
+    final failure = await _reloginInBackground(
+        api, secureStorage, prefs, username, password);
     if (failure != null) return failure;
     responseData = await _fetchGradesInBackground(api, childId);
   }

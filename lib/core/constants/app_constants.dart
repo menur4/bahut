@@ -37,6 +37,10 @@ class AppConstants {
   static const String prefPendingBackgroundSync = 'pending_background_sync';
   static const String prefBackgroundSyncLastRun = 'background_sync_last_run';
   static const String prefBackgroundSyncLastStatus = 'background_sync_last_status';
+  /// Posé quand une reconnexion en arrière-plan a échoué : plus aucune tentative
+  /// tant que l'utilisateur ne s'est pas reconnecté dans l'app (évite le blocage
+  /// du compte École Directe après plusieurs tentatives)
+  static const String prefBackgroundReloginBlocked = 'background_relogin_blocked';
 
   /// Clés pour la synchronisation des notes
   static const String prefGradesSyncEnabled = 'grades_sync_enabled';

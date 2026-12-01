@@ -25,6 +25,8 @@ class ApiClient {
 
   String? _gtkValue;
   String? _xToken;
+  /// Jeton de double authentification (en-tête `2FA-Token`), s'il est fourni
+  String? _twoFaToken;
 
   ApiClient() {
     _dio = Dio(
@@ -57,6 +59,9 @@ class ApiClient {
           if (_xToken != null && _xToken!.isNotEmpty) {
             options.headers['X-Token'] = _xToken;
           }
+          if (_twoFaToken != null && _twoFaToken!.isNotEmpty) {
+            options.headers['2FA-Token'] = _twoFaToken;
+          }
 
           // Ajouter X-Gtk si disponible (pour le login)
           if (_gtkValue != null && options.path.contains('login')) {
@@ -71,6 +76,15 @@ class ApiClient {
           if (token != null && token.isNotEmpty) {
             _xToken = token;
             _saveToken(token);
+          }
+          final twoFa = response.headers.value('2fa-token');
+          if (twoFa != null && twoFa.isNotEmpty) {
+            _twoFaToken = twoFa;
+          }
+          // Diagnostic : noms des en-têtes reçus (sans les valeurs)
+          final path = response.requestOptions.path;
+          if (path.contains('login') || path.contains('doubleauth')) {
+            print('[API] En-têtes reçus: ${response.headers.map.keys.join(', ')}');
           }
           handler.next(response);
         },
@@ -158,6 +172,10 @@ class ApiClient {
     String? cn,
     String? cv,
   }) async {
+    // Ne pas envoyer d'anciens jetons pendant le login (l'app web les retire)
+    _xToken = null;
+    _twoFaToken = null;
+
     // Toujours obtenir un nouveau GTK avant le login
     await fetchGtk();
 
@@ -169,11 +187,15 @@ class ApiClient {
       'uuid': '',
     };
 
-    // Ajouter cn/cv si disponibles (pour éviter le QCM)
-    // Envoyés au niveau racine, pas dans un tableau fa
+    // Ajouter cn/cv si disponibles (appareil de confiance → pas de QCM).
+    // L'app web École Directe les envoie à la racine ET dans le tableau `fa` :
+    // sans `fa`, l'appareil n'est pas reconnu et le QCM est redemandé.
     if (cn != null && cv != null) {
       data['cn'] = cn;
       data['cv'] = cv;
+      data['fa'] = [
+        {'cn': cn, 'cv': cv},
+      ];
     }
 
     print('[API] Login attempt for: $username');
@@ -183,6 +205,15 @@ class ApiClient {
       data: data,
       queryParameters: {'v': ApiConstants.apiVersionNumber},
     );
+
+    // École Directe renvoie le jeton de session dans le corps de la réponse
+    // (y compris pour le code 250 = QCM requis). Il doit être utilisé comme
+    // X-Token pour les appels doubleauth.awp, sinon : 520 « Token invalide ».
+    final bodyToken = response['token'];
+    if (bodyToken is String && bodyToken.isNotEmpty) {
+      _xToken = bodyToken;
+      await _saveToken(bodyToken);
+    }
 
     return response;
   }
@@ -348,6 +379,7 @@ class ApiClient {
   Future<void> clearSession() async {
     _gtkValue = null;
     _xToken = null;
+    _twoFaToken = null;
     _cookieJar.deleteAll();
     await _secureStorage.delete(key: AppConstants.secureStorageToken);
   }
