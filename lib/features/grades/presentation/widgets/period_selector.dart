@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_themes.dart';
-import '../../../../core/theme/chanel_theme.dart';
-import '../../../../core/theme/chanel_typography.dart';
 import '../../data/models/grade_model.dart';
 
 /// Sélecteur de période (trimestre)
@@ -22,34 +20,42 @@ class PeriodSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = palette ?? AppThemes.classique;
+    final p = palette ?? AppThemes.sauge;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: periods.map((period) {
           final isSelected = period.codePeriode == selectedPeriod;
 
           return Padding(
-            padding: const EdgeInsets.only(right: ChanelTheme.spacing2),
-            child: GestureDetector(
-              onTap: () => onPeriodChanged(period.codePeriode),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: ChanelTheme.spacing4,
-                  vertical: ChanelTheme.spacing2,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected ? p.primary : p.backgroundCard,
-                  borderRadius: BorderRadius.circular(ChanelTheme.radiusFull),
-                  border: Border.all(
-                    color: isSelected ? p.primary : p.borderLight,
+            padding: const EdgeInsets.only(right: 10),
+            child: Semantics(
+              button: true,
+              selected: isSelected,
+              child: GestureDetector(
+                onTap: () => onPeriodChanged(period.codePeriode),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  height: 44,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  decoration: BoxDecoration(
+                    color: isSelected ? p.primary : p.backgroundCard,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: isSelected
+                          ? p.primary
+                          : p.borderLight.withValues(alpha: 0.8),
+                    ),
                   ),
-                ),
-                child: Text(
-                  period.periode,
-                  style: ChanelTypography.labelMedium.copyWith(
-                    color: isSelected ? p.textInverse : p.textSecondary,
+                  child: Text(
+                    period.periode,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: isSelected ? p.textInverse : p.textPrimary,
+                    ),
                   ),
                 ),
               ),

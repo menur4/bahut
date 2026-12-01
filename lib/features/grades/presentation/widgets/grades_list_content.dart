@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
+import '../../../../core/utils/text_format.dart';
 import '../../../../shared/widgets/skeleton_widgets.dart';
+import '../../../../shared/widgets/soft_ui.dart';
+import '../../../../shared/widgets/subject_icon.dart';
 import '../../data/models/grade_model.dart';
 import '../providers/grades_provider.dart';
 import 'grade_card.dart';
@@ -96,7 +99,7 @@ class _GradesListContentState extends ConsumerState<GradesListContent> {
       onRefresh: _refresh,
       color: palette.primary,
       child: ListView.builder(
-        padding: const EdgeInsets.all(ChanelTheme.spacing4),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         itemCount: gradesBySubject.length + (generalAverage != null ? 1 : 0),
         itemBuilder: (context, index) {
           // Premier élément : moyenne générale
@@ -241,86 +244,116 @@ class _SubjectSection extends StatelessWidget {
       subjectAverage = sumWeighted / sumCoef;
     }
 
+    final code = grades.isNotEmpty ? grades.first.codeMatiere : '';
+    final visual = subjectVisual(code, subjectName, palette);
+    final details = <String>[
+      if (subjectInfo?.teacher != null) prettyPersonName(subjectInfo!.teacher!),
+      '${grades.length} note${grades.length > 1 ? 's' : ''}',
+    ];
+    final radius = BorderRadius.circular(kSoftRadius);
+
     return Container(
-      margin: const EdgeInsets.only(bottom: ChanelTheme.spacing3),
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-        border: Border.all(color: palette.borderLight),
+        borderRadius: radius,
+        border: Border.all(color: palette.borderLight.withValues(alpha: 0.6)),
+        boxShadow: [
+          BoxShadow(
+            color: palette.textPrimary.withValues(alpha: 0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         children: [
-          InkWell(
-            onTap: onToggle,
-            borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-            child: Padding(
-              padding: const EdgeInsets.all(ChanelTheme.spacing4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          subjectName,
-                          style: ChanelTypography.titleMedium.copyWith(
-                            color: palette.textPrimary,
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onToggle,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    TintedIcon(icon: visual.icon, color: visual.color, size: 46),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            prettySubject(subjectName),
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: palette.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        if (subjectInfo?.teacher != null) ...[
                           const SizedBox(height: 2),
                           Text(
-                            subjectInfo!.teacher!,
-                            style: ChanelTypography.bodySmall.copyWith(
+                            details.join(' · '),
+                            style: TextStyle(
+                              fontSize: 13,
                               color: palette.textSecondary,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  if (subjectAverage != null) ...[
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: ChanelTheme.spacing3,
-                            vertical: ChanelTheme.spacing1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: palette.gradeColor(subjectAverage).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(ChanelTheme.radiusSm),
-                          ),
-                          child: Text(
-                            subjectAverage.toStringAsFixed(1),
-                            style: ChanelTypography.labelLarge.copyWith(
-                              color: palette.gradeColor(subjectAverage),
+                    if (subjectAverage != null) ...[
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.gradeColor(subjectAverage)
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              _fmt(subjectAverage),
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: palette.gradeColor(subjectAverage),
+                              ),
                             ),
                           ),
-                        ),
-                        if (subjectInfo?.classAverage != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'Classe: ${subjectInfo!.classAverage!.toStringAsFixed(1)}',
-                            style: ChanelTypography.labelSmall.copyWith(
-                              color: palette.textMuted,
+                          if (subjectInfo?.classAverage != null) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              'Classe ${_fmt(subjectInfo!.classAverage!)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: palette.textTertiary,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
+                    ],
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: isExpanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: palette.textTertiary,
+                      ),
                     ),
-                    const SizedBox(width: ChanelTheme.spacing2),
                   ],
-                  AnimatedRotation(
-                    turns: isExpanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      Icons.keyboard_arrow_down,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -334,6 +367,10 @@ class _SubjectSection extends StatelessWidget {
   }
 }
 
+String _fmt(double v, [int digits = 1]) =>
+    v.toStringAsFixed(digits).replaceAll('.', ',');
+
+/// Carte « Moyenne générale » : chiffre + barre de progression sur 20
 class _GeneralAverageCard extends StatelessWidget {
   final double average;
   final double? classAverage;
@@ -347,55 +384,80 @@ class _GeneralAverageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: ChanelTheme.spacing4),
-      padding: const EdgeInsets.all(ChanelTheme.spacing4),
-      decoration: BoxDecoration(
-        color: palette.primary,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'MOYENNE GÉNÉRALE',
-                style: ChanelTypography.labelLarge.copyWith(
-                  color: palette.textInverse,
-                  letterSpacing: ChanelTypography.letterSpacingWider,
-                ),
-              ),
-              if (classAverage != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Classe: ${classAverage!.toStringAsFixed(2)}',
-                  style: ChanelTypography.bodySmall.copyWith(
-                    color: palette.textInverse.withOpacity(0.7),
+    final color = palette.gradeColor(average);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: SoftCard(
+        palette: palette,
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Moyenne générale',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            _fmt(average, 2),
+                            style: TextStyle(
+                              fontSize: 34,
+                              fontWeight: FontWeight.w800,
+                              color: palette.textPrimary,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '/20',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: palette.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
+                if (classAverage != null)
+                  Text(
+                    'Classe ${_fmt(classAverage!, 2)}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textSecondary,
+                    ),
+                  ),
               ],
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: ChanelTheme.spacing4,
-              vertical: ChanelTheme.spacing2,
             ),
-            decoration: BoxDecoration(
-              color: palette.backgroundCard,
-              borderRadius: BorderRadius.circular(ChanelTheme.radiusSm),
-            ),
-            child: Text(
-              average.toStringAsFixed(2),
-              style: ChanelTypography.headlineMedium.copyWith(
-                color: palette.gradeColor(average),
-                fontWeight: FontWeight.bold,
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: (average / 20).clamp(0.0, 1.0),
+                minHeight: 10,
+                backgroundColor: palette.textPrimary.withValues(alpha: 0.06),
+                valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

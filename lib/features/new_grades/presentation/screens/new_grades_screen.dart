@@ -3,6 +3,7 @@ import 'package:flutter_platform_widgets/flutter_platform_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/text_format.dart';
 import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
@@ -261,7 +262,7 @@ class _GradeFeedTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item.subjectName,
+                    prettySubject(item.subjectName),
                     style: ChanelTypography.bodyMedium.copyWith(
                       fontWeight: isUnread ? FontWeight.w700 : FontWeight.w500,
                       color: palette.textPrimary,
@@ -308,7 +309,7 @@ class _GradeFeedTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
               ),
               child: Text(
-                '${grade.valeur}/${grade.noteSur}',
+                gradeLabel(grade.valeur, grade.noteSur),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,

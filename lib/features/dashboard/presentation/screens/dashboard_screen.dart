@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/text_format.dart';
 import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
@@ -606,7 +607,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           final item = recentItems[index];
           final grade = item.grade;
           final isNew = item.isUnreadSince(lastViewed);
-          final subjectName = item.subjectName;
+          final subjectName = prettySubject(item.subjectName);
 
           return InkWell(
             onTap: () => context.push('/new-grades'),
@@ -669,7 +670,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
                     ),
                     child: Text(
-                      '${grade.valeur}/${grade.noteSur}',
+                      gradeLabel(grade.valeur, grade.noteSur),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
