@@ -15,6 +15,7 @@ import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../shared/widgets/soft_ui.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../calendar_sync/presentation/providers/calendar_sync_provider.dart';
 import '../../../homework/presentation/providers/homework_reminders_provider.dart';
@@ -30,7 +31,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final LocalAuthentication _localAuth = LocalAuthentication();
-  bool _notificationsEnabled = false;
   bool _canUseBiometrics = false;
   bool _isLoading = true;
   String _appVersion = '';
@@ -42,9 +42,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _loadSettings() async {
-    final notificationService = ref.read(notificationServiceProvider);
-    final enabled = await notificationService.areNotificationsEnabled();
-
     // Vérifier si la biométrie est disponible
     bool canUseBio = false;
     try {
@@ -57,36 +54,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final packageInfo = await PackageInfo.fromPlatform();
 
     setState(() {
-      _notificationsEnabled = enabled;
       _canUseBiometrics = canUseBio;
       _appVersion = 'v${packageInfo.version}';
       _isLoading = false;
-    });
-  }
-
-  Future<void> _toggleNotifications(bool value) async {
-    final notificationService = ref.read(notificationServiceProvider);
-
-    if (value) {
-      // Demander les permissions
-      await notificationService.initialize();
-      final granted = await notificationService.requestPermissions();
-      if (!granted) {
-        // Permission refusée
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Veuillez autoriser les notifications dans les paramètres'),
-            ),
-          );
-        }
-        return;
-      }
-    }
-
-    await notificationService.setNotificationsEnabled(value);
-    setState(() {
-      _notificationsEnabled = value;
     });
   }
 
@@ -199,66 +169,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showPlatformDialog<bool>(
-      context: context,
-      builder: (context) => PlatformAlertDialog(
-        title: const Text('Déconnexion'),
-        content: const Text('Voulez-vous vraiment vous déconnecter ?'),
-        actions: [
-          PlatformDialogAction(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
-          ),
-          PlatformDialogAction(
-            onPressed: () => Navigator.of(context).pop(true),
-            cupertino: (_, __) => CupertinoDialogActionData(
-              isDestructiveAction: true,
-            ),
-            child: const Text('Déconnexion'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      await ref.read(authStateProvider.notifier).logout();
-      if (mounted) {
-        context.go('/login');
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final palette = ref.watch(currentPaletteProvider);
 
-    return PlatformScaffold(
-      backgroundColor: palette.backgroundSecondary,
-      appBar: PlatformAppBar(
-        title: Text(
-          'PARAMÈTRES',
-          style: ChanelTypography.titleMedium.copyWith(
-            letterSpacing: ChanelTypography.letterSpacingWider,
-            color: palette.textPrimary,
-          ),
-        ),
-        material: (_, __) => MaterialAppBarData(
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: palette.backgroundPrimary,
-        ),
-        cupertino: (_, __) => CupertinoNavigationBarData(
-          border: null,
-          backgroundColor: palette.backgroundPrimary,
-        ),
-      ),
+    return SubPageScaffold(
+      title: 'Réglages',
+      palette: palette,
+      onBack: () => context.canPop() ? context.pop() : context.go('/dashboard'),
       body: _isLoading
           ? Center(
               child: CircularProgressIndicator(color: palette.primary),
             )
           : ListView(
-              padding: const EdgeInsets.all(ChanelTheme.spacing4),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
                 // Section Apparence
                 _buildSectionHeader('APPARENCE', palette),
@@ -405,25 +329,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
                 // Section Synchronisation Globale
                 _buildSyncSection(palette),
-
-                const SizedBox(height: ChanelTheme.spacing6),
-
-                // Section Compte
-                _buildSectionHeader('COMPTE', palette),
-                const SizedBox(height: ChanelTheme.spacing2),
-                _buildSettingsCard([
-                  _SettingsTile(
-                    icon: Icons.logout,
-                    title: 'Déconnexion',
-                    subtitle: 'Se déconnecter de l\'application',
-                    onTap: _logout,
-                    palette: palette,
-                    trailing: Icon(
-                      Icons.chevron_right,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                ], palette),
 
                 const SizedBox(height: ChanelTheme.spacing6),
 
@@ -1372,27 +1277,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  /// « APPARENCE » → « Apparence », « À PROPOS » → « À propos »
   Widget _buildSectionHeader(String title, AppColorPalette palette) {
-    return Padding(
-      padding: const EdgeInsets.only(left: ChanelTheme.spacing2),
-      child: Text(
-        title,
-        style: ChanelTypography.labelSmall.copyWith(
-          color: palette.textMuted,
-          letterSpacing: ChanelTypography.letterSpacingWider,
-        ),
-      ),
-    );
+    final label = title.isEmpty
+        ? title
+        : title[0] + title.substring(1).toLowerCase();
+    return SectionTitle(title: label, palette: palette);
   }
 
   Widget _buildSettingsCard(List<Widget> children, AppColorPalette palette) {
     return Container(
-      decoration: BoxDecoration(
-        color: palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-        border: Border.all(color: palette.borderLight),
+      clipBehavior: Clip.antiAlias,
+      decoration: softCardDecoration(palette),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(children: children),
       ),
-      child: Column(children: children),
     );
   }
 }
@@ -1459,54 +1359,56 @@ class _SettingsTile extends StatelessWidget {
     this.palette,
   });
 
+  /// Couleur d'icône : alternance sauge / corail / moutarde / bleu,
+  /// stable pour un même libellé
+  Color _iconColor(AppColorPalette p) {
+    final colors = [p.primary, p.secondary, p.accent, p.info];
+    final sum = title.codeUnits.fold<int>(0, (a, b) => a + b);
+    return colors[sum % colors.length];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final p = palette ?? AppThemes.classique;
+    final p = palette ?? AppThemes.sauge;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-      child: Padding(
-        padding: const EdgeInsets.all(ChanelTheme.spacing4),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: p.backgroundTertiary,
-                borderRadius: BorderRadius.circular(ChanelTheme.radiusSm),
-              ),
-              child: Icon(
-                icon,
-                color: p.textSecondary,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: ChanelTheme.spacing3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: ChanelTypography.bodyMedium.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: p.textPrimary,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              TintedIcon(icon: icon, color: _iconColor(p), size: 44),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: p.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: ChanelTypography.bodySmall.copyWith(
-                      color: p.textTertiary,
-                    ),
-                  ),
-                ],
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(fontSize: 13, color: p.textSecondary),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
-            if (trailing != null) trailing!,
-          ],
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ],
+            ],
+          ),
         ),
       ),
     );
