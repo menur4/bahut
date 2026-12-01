@@ -13,6 +13,7 @@ import '../demo/demo_data.dart';
 import '../errors/exceptions.dart';
 import '../network/api_client.dart';
 import 'grade_arrival_store.dart';
+import 'trusted_device_store.dart';
 
 /// Fréquence de synchronisation en arrière-plan
 enum SyncFrequency {
@@ -130,8 +131,9 @@ Future<String?> _reloginInBackground(
     return blockedMessage;
   }
 
-  final cn = await secureStorage.read(key: AppConstants.secureStorageDeviceCn);
-  final cv = await secureStorage.read(key: AppConstants.secureStorageDeviceCv);
+  final device = await TrustedDeviceStore.read(secureStorage, username);
+  final cn = device?.cn;
+  final cv = device?.cv;
 
   debugPrint('[BACKGROUND_SYNC] Re-login (cn/cv: ${cn != null && cv != null})');
 

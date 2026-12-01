@@ -8,6 +8,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/demo/demo_data.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/services/trusted_device_store.dart';
 import '../../data/models/user_model.dart';
 import '../../data/models/auth_response_model.dart';
 
@@ -255,9 +256,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final apiClient = _ref.read(apiClientProvider);
 
-      // Récupérer les tokens device sauvegardés
-      final cn = await _secureStorage.read(key: AppConstants.secureStorageDeviceCn);
-      final cv = await _secureStorage.read(key: AppConstants.secureStorageDeviceCv);
+      // Récupérer les tokens d'appareil de confiance de CE compte
+      final device = await TrustedDeviceStore.read(_secureStorage, username);
+      final cn = device?.cn;
+      final cv = device?.cv;
 
       print('[AUTH] Tentative de connexion pour: $username');
       print('[AUTH] Device tokens présents: cn=${cn != null}, cv=${cv != null}');
@@ -449,8 +451,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       if (cn != null && cv != null) {
         print('[AUTH] Device tokens reçus, sauvegarde...');
-        await _secureStorage.write(key: AppConstants.secureStorageDeviceCn, value: cn);
-        await _secureStorage.write(key: AppConstants.secureStorageDeviceCv, value: cv);
+        await TrustedDeviceStore.write(_secureStorage, _pendingUsername!, cn: cn, cv: cv);
       }
 
       // Refaire le login avec les nouveaux tokens
@@ -767,6 +768,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       key: AppConstants.secureStorageSavedAccounts,
       value: jsonEncode(accounts.map((a) => a.toJson()).toList()),
     );
+    // Compte retiré de l'app : oublier aussi son appareil de confiance
+    await TrustedDeviceStore.delete(_secureStorage, username);
     state = state.copyWith(savedAccounts: accounts);
   }
 
@@ -806,17 +809,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await apiClient.clearSession();
     }
 
-    // Préserver les comptes sauvegardés avant de tout effacer
-    final savedAccountsJson = await _secureStorage.read(key: AppConstants.secureStorageSavedAccounts);
+    // Préserver avant de tout effacer :
+    // - les comptes sauvegardés
+    // - les jetons d'appareil de confiance (cn/cv) : sans eux, École Directe
+    //   redemande le QCM à la reconnexion, et la multiplication des QCM peut
+    //   mener au blocage du compte. Un couple par compte (TrustedDeviceStore).
+    final all = await _secureStorage.readAll();
+    final preserved = <String, String>{
+      for (final entry in all.entries)
+        if (entry.key == AppConstants.secureStorageSavedAccounts ||
+            entry.key.startsWith(TrustedDeviceStore.keyPrefix))
+          entry.key: entry.value,
+    };
 
     await _secureStorage.deleteAll();
 
-    // Restaurer les comptes sauvegardés
-    if (savedAccountsJson != null) {
-      await _secureStorage.write(
-        key: AppConstants.secureStorageSavedAccounts,
-        value: savedAccountsJson,
-      );
+    // Restaurer les valeurs préservées
+    for (final entry in preserved.entries) {
+      await _secureStorage.write(key: entry.key, value: entry.value);
     }
 
     final prefs = await SharedPreferences.getInstance();

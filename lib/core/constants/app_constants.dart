@@ -10,6 +10,7 @@ class AppConstants {
   static const String secureStorageToken = 'ed_token';
   static const String secureStorageUserId = 'ed_user_id';
   static const String secureStorageSelectedChild = 'ed_selected_child';
+  /// Ancien couple cn/cv global (≤ 1.5.2) — migré par compte via TrustedDeviceStore
   static const String secureStorageDeviceCn = 'ed_device_cn';
   static const String secureStorageDeviceCv = 'ed_device_cv';
   static const String secureStorageSavedAccounts = 'ed_saved_accounts';
