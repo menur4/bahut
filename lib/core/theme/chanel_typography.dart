@@ -8,10 +8,12 @@ class ChanelTypography {
   // ============================================
   // FONT FAMILIES
   // ============================================
-  static const String fontFamilySerif = 'Georgia'; // Fallback pour AB Chanel Corpo
-  static const String fontFamilySansSerif = 'Helvetica Neue';
-  static const String fontFamilyDisplay = 'Georgia';
-  static const String fontFamilyBody = 'Helvetica Neue';
+  /// Police de l'app : Urbanist (ronde, moderne — assets/fonts/urbanist)
+  static const String fontFamily = 'Urbanist';
+  static const String fontFamilySerif = fontFamily;
+  static const String fontFamilySansSerif = fontFamily;
+  static const String fontFamilyDisplay = fontFamily;
+  static const String fontFamilyBody = fontFamily;
 
   // ============================================
   // FONT SIZES

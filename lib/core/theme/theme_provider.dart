@@ -244,19 +244,30 @@ final appThemeTypeProvider =
 
 /// Notifier pour gérer le type de thème
 class AppThemeTypeNotifier extends StateNotifier<AppThemeType> {
-  AppThemeTypeNotifier() : super(AppThemeType.classique) {
+  AppThemeTypeNotifier() : super(AppThemeType.sauge) {
     _loadThemeType();
   }
+
+  /// Bascule unique vers Sauge (nouveau thème par défaut, v1.6) pour les
+  /// utilisateurs restés sur l'ancien défaut « Classique »
+  static const _migratedToSaugeKey = 'theme_migrated_to_sauge';
 
   /// Charge le type de thème sauvegardé
   Future<void> _loadThemeType() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final themeTypeName = prefs.getString(_appThemeTypeKey);
+      var themeTypeName = prefs.getString(_appThemeTypeKey);
+      if (!(prefs.getBool(_migratedToSaugeKey) ?? false)) {
+        if (themeTypeName == AppThemeType.classique.name) {
+          themeTypeName = AppThemeType.sauge.name;
+          await prefs.setString(_appThemeTypeKey, themeTypeName);
+        }
+        await prefs.setBool(_migratedToSaugeKey, true);
+      }
       if (themeTypeName != null) {
         final themeType = AppThemeType.values.firstWhere(
           (t) => t.name == themeTypeName,
-          orElse: () => AppThemeType.classique,
+          orElse: () => AppThemeType.sauge,
         );
         state = themeType;
       }

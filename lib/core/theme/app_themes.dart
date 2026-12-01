@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Thèmes disponibles dans l'application
 enum AppThemeType {
+  sauge('Sauge', 'Vert doux et apaisant', Icons.spa),
   classique('Classique', 'Bleu iOS élégant', Icons.phone_iphone),
   ocean('Océan', 'Bleu profond apaisant', Icons.water),
   foret('Forêt', 'Vert nature relaxant', Icons.park),
@@ -57,6 +58,16 @@ class AppColorPalette {
   // Mode sombre ?
   final bool isDark;
 
+  /// Dégradé de fond (haut → bas). Null = fond uni backgroundSecondary.
+  final Color? gradientTop;
+  final Color? gradientBottom;
+
+  /// Couleurs du dégradé de fond des écrans
+  List<Color> get backgroundGradient => [
+        gradientTop ?? backgroundSecondary,
+        gradientBottom ?? backgroundSecondary,
+      ];
+
   const AppColorPalette({
     required this.primary,
     required this.primaryLight,
@@ -84,6 +95,8 @@ class AppColorPalette {
     required this.borderMedium,
     required this.borderDark,
     this.isDark = false,
+    this.gradientTop,
+    this.gradientBottom,
   });
 
   /// Couleur pour une note selon sa valeur
@@ -99,6 +112,80 @@ class AppColorPalette {
 /// Collection de tous les thèmes disponibles
 class AppThemes {
   AppThemes._();
+
+  // ============================================
+  // THÈME SAUGE (par défaut) — vert sauge, corail, moutarde
+  // ============================================
+  static const sauge = AppColorPalette(
+    primary: Color(0xFF4E8A7C),
+    primaryLight: Color(0xFF9BCDBF),
+    primaryDark: Color(0xFF2F5F55),
+    secondary: Color(0xFFE07B5A), // corail
+    accent: Color(0xFFE0A84A), // moutarde
+
+    success: Color(0xFF3F9472),
+    successLight: Color(0xFFDDEFE6),
+    error: Color(0xFFD9654B),
+    errorLight: Color(0xFFFBE4DC),
+    warning: Color(0xFFD99A33),
+    warningLight: Color(0xFFFBEFD8),
+    info: Color(0xFF4F8FA6),
+    infoLight: Color(0xFFE0EEF2),
+
+    textPrimary: Color(0xFF1E2A26),
+    textSecondary: Color(0xFF5C6965),
+    textTertiary: Color(0xFF86928E),
+    textMuted: Color(0xFFADB7B3),
+    textInverse: Color(0xFFFFFFFF),
+
+    backgroundPrimary: Color(0xFFF7F8F5),
+    backgroundSecondary: Color(0xFFF2F1EC),
+    backgroundTertiary: Color(0xFFEBECE7),
+    backgroundCard: Color(0xFFFCFCFA),
+
+    borderLight: Color(0xFFEAE9E3),
+    borderMedium: Color(0xFFD5D8D2),
+    borderDark: Color(0xFF98A39F),
+
+    gradientTop: Color(0xFFE2EEE9), // menthe
+    gradientBottom: Color(0xFFF6E7DB), // pêche
+  );
+
+  static const saugeDark = AppColorPalette(
+    primary: Color(0xFF72B5A4),
+    primaryLight: Color(0xFF9BCDBF),
+    primaryDark: Color(0xFF3E7266),
+    secondary: Color(0xFFEA8E6E),
+    accent: Color(0xFFE8B65E),
+
+    success: Color(0xFF5FB38F),
+    successLight: Color(0xFF1C3129),
+    error: Color(0xFFEA7C62),
+    errorLight: Color(0xFF3A2420),
+    warning: Color(0xFFE8B65E),
+    warningLight: Color(0xFF372D1C),
+    info: Color(0xFF6FA9BE),
+    infoLight: Color(0xFF1C2D33),
+
+    textPrimary: Color(0xFFEDF2F0),
+    textSecondary: Color(0xFFB9C4C0),
+    textTertiary: Color(0xFF8A9692),
+    textMuted: Color(0xFF5F6B67),
+    textInverse: Color(0xFF14201C),
+
+    backgroundPrimary: Color(0xFF151C1A),
+    backgroundSecondary: Color(0xFF111715),
+    backgroundTertiary: Color(0xFF222B28),
+    backgroundCard: Color(0xFF1B2421),
+
+    borderLight: Color(0xFF26302D),
+    borderMedium: Color(0xFF34403C),
+    borderDark: Color(0xFF55625E),
+
+    gradientTop: Color(0xFF13201C),
+    gradientBottom: Color(0xFF1C1915),
+    isDark: true,
+  );
 
   // ============================================
   // THÈME CLASSIQUE (Bleu iOS)
@@ -569,6 +656,8 @@ class AppThemes {
   /// Obtient la palette pour un type de thème donné (mode clair)
   static AppColorPalette getPalette(AppThemeType type) {
     switch (type) {
+      case AppThemeType.sauge:
+        return sauge;
       case AppThemeType.classique:
         return classique;
       case AppThemeType.ocean:
@@ -589,6 +678,8 @@ class AppThemes {
   /// Obtient la palette sombre pour un type de thème donné
   static AppColorPalette getDarkPalette(AppThemeType type) {
     switch (type) {
+      case AppThemeType.sauge:
+        return saugeDark;
       case AppThemeType.classique:
         return classiqueDark;
       case AppThemeType.ocean:
@@ -621,6 +712,7 @@ class AppThemes {
   static ThemeData generateThemeData(AppColorPalette palette) {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Urbanist',
       brightness: palette.isDark ? Brightness.dark : Brightness.light,
       primaryColor: palette.primary,
       scaffoldBackgroundColor: palette.backgroundSecondary,
@@ -636,18 +728,47 @@ class AppThemes {
         onSurface: palette.textPrimary,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: palette.backgroundPrimary,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: palette.textPrimary,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
+        titleTextStyle: TextStyle(
+          fontFamily: 'Urbanist',
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: palette.textPrimary,
+        ),
       ),
       cardTheme: CardThemeData(
         color: palette.backgroundCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: palette.borderLight),
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: palette.borderLight.withValues(alpha: 0.6)),
         ),
+      ),
+      chipTheme: ChipThemeData(
+        shape: const StadiumBorder(),
+        side: BorderSide(color: palette.borderLight),
+        backgroundColor: palette.backgroundCard,
+        selectedColor: palette.primary,
+        labelStyle: TextStyle(
+          fontFamily: 'Urbanist',
+          fontWeight: FontWeight.w600,
+          color: palette.textPrimary,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: palette.backgroundCard,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: palette.backgroundCard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: palette.backgroundPrimary,
@@ -693,18 +814,20 @@ class AppThemes {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: palette.backgroundTertiary,
+        fillColor: palette.backgroundCard,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: palette.borderLight),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: palette.borderLight.withValues(alpha: 0.6)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: palette.primary, width: 2),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: palette.primary, width: 1.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -712,10 +835,30 @@ class AppThemes {
           backgroundColor: palette.primary,
           foregroundColor: palette.textInverse,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          minimumSize: const Size(0, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(
+            fontFamily: 'Urbanist',
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
           ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: palette.primary,
+          foregroundColor: palette.textInverse,
+          minimumSize: const Size(0, 52),
+          shape: const StadiumBorder(),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: palette.textPrimary,
+          minimumSize: const Size(0, 44),
+          shape: const StadiumBorder(),
+          side: BorderSide(color: palette.borderMedium),
         ),
       ),
       textButtonTheme: TextButtonThemeData(

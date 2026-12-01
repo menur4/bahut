@@ -91,6 +91,21 @@ flutter:
     - assets/icone.png
     - assets/IconeBahut-512.png
 
+  # Police Urbanist (SIL Open Font License 1.1 — assets/fonts/urbanist/OFL.txt)
+  fonts:
+    - family: Urbanist
+      fonts:
+        - asset: assets/fonts/urbanist/Urbanist-400.ttf
+          weight: 400
+        - asset: assets/fonts/urbanist/Urbanist-500.ttf
+          weight: 500
+        - asset: assets/fonts/urbanist/Urbanist-600.ttf
+          weight: 600
+        - asset: assets/fonts/urbanist/Urbanist-700.ttf
+          weight: 700
+        - asset: assets/fonts/urbanist/Urbanist-800.ttf
+          weight: 800
+
 flutter_launcher_icons:
   android: true
   ios: true

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_platform_widgets/flutter_platform_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,6 +12,7 @@ import '../../core/theme/chanel_typography.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../features/gamification/presentation/widgets/badge_celebration.dart';
 import '../../router/app_router.dart';
+import 'floating_nav_bar.dart';
 
 /// Scaffold principal avec navigation bottom
 /// Conforme aux HIG Apple (icônes adaptatives, haptic feedback, accessibilité)
@@ -169,9 +169,6 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     final selectedIndex = _calculateSelectedIndex(context);
     final isIOS = Platform.isIOS;
 
-    // Taille d'icône conforme HIG (24pt standard pour tab bar)
-    const double iconSize = 24.0;
-
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -182,103 +179,57 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         }
       },
       child: BadgeCelebrationManager(
-        child: PlatformScaffold(
-          body: widget.child,
-        bottomNavBar: PlatformNavBar(
-        currentIndex: selectedIndex,
-        itemChanged: (index) => _onItemTapped(context, index),
-        material: (_, __) => MaterialNavBarData(
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: palette.backgroundCard,
-          selectedItemColor: palette.primary,
-          unselectedItemColor: palette.textTertiary,
-          selectedLabelStyle: ChanelTypography.labelSmall.copyWith(
-            fontWeight: FontWeight.w600,
-            fontSize: 11, // Minimum 11pt pour accessibilité
+        // Fond en dégradé commun à tous les écrans (visible là où l'écran
+        // a un fond transparent) + barre de navigation flottante
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: palette.backgroundGradient,
+            ),
           ),
-          unselectedLabelStyle: ChanelTypography.labelSmall.copyWith(
-            fontSize: 11, // Minimum 11pt pour accessibilité
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: widget.child,
+            bottomNavigationBar: FloatingNavBar(
+              palette: palette,
+              currentIndex: selectedIndex,
+              onTap: (index) => _onItemTapped(context, index),
+              items: [
+                FloatingNavItem(
+                  icon: isIOS ? CupertinoIcons.house : Icons.home_outlined,
+                  activeIcon: isIOS ? CupertinoIcons.house_fill : Icons.home_rounded,
+                  label: 'Accueil',
+                  tooltip: 'Tableau de bord',
+                ),
+                FloatingNavItem(
+                  icon: isIOS ? CupertinoIcons.doc_text : Icons.assignment_outlined,
+                  activeIcon: isIOS ? CupertinoIcons.doc_text_fill : Icons.assignment_rounded,
+                  label: 'Notes',
+                  tooltip: 'Voir les notes',
+                ),
+                FloatingNavItem(
+                  icon: isIOS ? CupertinoIcons.calendar : Icons.calendar_today_outlined,
+                  activeIcon: isIOS ? CupertinoIcons.calendar : Icons.calendar_today_rounded,
+                  label: 'Planning',
+                  tooltip: 'Emploi du temps',
+                ),
+                FloatingNavItem(
+                  icon: isIOS ? CupertinoIcons.book : Icons.menu_book_outlined,
+                  activeIcon: isIOS ? CupertinoIcons.book_fill : Icons.menu_book_rounded,
+                  label: 'Devoirs',
+                  tooltip: 'Cahier de texte',
+                ),
+                FloatingNavItem(
+                  icon: isIOS ? CupertinoIcons.person : Icons.person_outline,
+                  activeIcon: isIOS ? CupertinoIcons.person_fill : Icons.person_rounded,
+                  label: 'Profil',
+                  tooltip: 'Mon profil',
+                ),
+              ],
+            ),
           ),
-          elevation: 8,
-        ),
-        cupertino: (_, __) => CupertinoTabBarData(
-          backgroundColor: palette.backgroundCard,
-          activeColor: palette.primary,
-          inactiveColor: palette.textTertiary,
-        ),
-        items: [
-          BottomNavigationBarItem(
-            icon: Icon(
-              isIOS ? CupertinoIcons.house : Icons.home_outlined,
-              size: iconSize,
-              semanticLabel: 'Accueil',
-            ),
-            activeIcon: Icon(
-              isIOS ? CupertinoIcons.house_fill : Icons.home,
-              size: iconSize,
-              semanticLabel: 'Accueil, sélectionné',
-            ),
-            label: 'Accueil',
-            tooltip: 'Tableau de bord',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(
-              isIOS ? CupertinoIcons.doc_text : Icons.assignment_outlined,
-              size: iconSize,
-              semanticLabel: 'Notes',
-            ),
-            activeIcon: Icon(
-              isIOS ? CupertinoIcons.doc_text_fill : Icons.assignment,
-              size: iconSize,
-              semanticLabel: 'Notes, sélectionné',
-            ),
-            label: 'Notes',
-            tooltip: 'Voir les notes',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(
-              isIOS ? CupertinoIcons.calendar : Icons.calendar_today_outlined,
-              size: iconSize,
-              semanticLabel: 'Planning',
-            ),
-            activeIcon: Icon(
-              isIOS ? CupertinoIcons.calendar : Icons.calendar_today,
-              size: iconSize,
-              semanticLabel: 'Planning, sélectionné',
-            ),
-            label: 'Planning',
-            tooltip: 'Emploi du temps',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(
-              isIOS ? CupertinoIcons.book : Icons.menu_book_outlined,
-              size: iconSize,
-              semanticLabel: 'Devoirs',
-            ),
-            activeIcon: Icon(
-              isIOS ? CupertinoIcons.book_fill : Icons.menu_book,
-              size: iconSize,
-              semanticLabel: 'Devoirs, sélectionné',
-            ),
-            label: 'Devoirs',
-            tooltip: 'Cahier de texte',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(
-              isIOS ? CupertinoIcons.person : Icons.person_outline,
-              size: iconSize,
-              semanticLabel: 'Profil',
-            ),
-            activeIcon: Icon(
-              isIOS ? CupertinoIcons.person_fill : Icons.person,
-              size: iconSize,
-              semanticLabel: 'Profil, sélectionné',
-            ),
-            label: 'Profil',
-            tooltip: 'Mon profil',
-          ),
-        ],
-      ),
         ),
       ),
     );

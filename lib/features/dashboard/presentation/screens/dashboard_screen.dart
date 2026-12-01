@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_platform_widgets/flutter_platform_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -14,6 +13,11 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../grades/data/models/grade_model.dart';
 import '../../../grades/presentation/providers/grades_provider.dart';
 import '../../../new_grades/presentation/providers/new_grades_provider.dart';
+import '../../domain/average_evolution.dart';
+import '../widgets/average_trend_card.dart';
+import '../widgets/dashboard_header.dart';
+import '../widgets/quick_actions_grid.dart';
+import '../../../../shared/widgets/soft_ui.dart';
 import '../../../statistics/presentation/providers/goals_provider.dart';
 import '../../../homework/presentation/providers/homework_provider.dart';
 import '../../../schedule/presentation/providers/schedule_provider.dart';
@@ -121,7 +125,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     // Moyenne générale et objectif (synchronisé avec la section Stats)
     final average = gradesState.generalAverage;
-    final averageStr = average != null ? average.toStringAsFixed(2) : '--';
     final goalsState = ref.watch(goalsProvider);
     final goal = goalsState.generalGoal?.targetAverage;
 
@@ -141,112 +144,55 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final absences = vieScolaireState.data?.absences.length ?? 0;
     final retards = vieScolaireState.data?.retards.length ?? 0;
 
-    return PlatformScaffold(
-      backgroundColor: palette.backgroundSecondary,
-      appBar: PlatformAppBar(
-        title: Column(
-          children: [
-            Text(
-              'BONJOUR',
-              style: ChanelTypography.labelSmall.copyWith(
-                color: palette.textTertiary,
-                letterSpacing: 2,
-              ),
-            ),
-            Text(
-              childName.toUpperCase(),
-              style: ChanelTypography.titleMedium.copyWith(
-                letterSpacing: ChanelTypography.letterSpacingWider,
-                color: palette.textPrimary,
-              ),
-            ),
-          ],
-        ),
-        material: (_, __) => MaterialAppBarData(
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: palette.backgroundPrimary,
-          actions: [
-            IconButton(
-              icon: _isRefreshing
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: palette.primary,
-                      ),
-                    )
-                  : Icon(Icons.refresh, color: palette.textPrimary),
-              onPressed: _isRefreshing ? null : _loadData,
-            ),
-            IconButton(
-              icon: Icon(Icons.settings_outlined, color: palette.textPrimary),
-              onPressed: () => context.push('/settings'),
-            ),
-          ],
-        ),
-        cupertino: (_, __) => CupertinoNavigationBarData(
-          backgroundColor: palette.backgroundPrimary,
-          border: null,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GestureDetector(
-                onTap: _isRefreshing ? null : _loadData,
-                child: _isRefreshing
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: palette.primary,
-                        ),
-                      )
-                    : Icon(Icons.refresh, color: palette.textPrimary),
-              ),
-              const SizedBox(width: 16),
-              GestureDetector(
-                onTap: () => context.push('/settings'),
-                child: Icon(Icons.settings_outlined, color: palette.textPrimary),
-              ),
-            ],
-          ),
-        ),
-      ),
-      body: RefreshIndicator(
+    final selectedChild = authState.children
+        .where((c) => c.id == authState.selectedChildId)
+        .firstOrNull;
+    final unreadGrades = ref.watch(unreadGradesCountProvider);
+
+    // Fond transparent : le dégradé est peint par MainScaffold
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
         onRefresh: _loadData,
         color: palette.primary,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(ChanelTheme.spacing4),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Carte principale avec moyenne - FLIP CARD
-              SizedBox(
-                height: 200,
-                child: _AverageCard(
-                  average: average,
-                  averageStr: averageStr,
-                  periodName: periodName,
-                  goal: goal,
-                  palette: palette,
-                  gradesState: gradesState,
-                  onSetGoal: () => _showGoalDialog(context, ref, goal, palette),
-                  onPreviousPeriod: _previousPeriodIndex(gradesState) != null
-                      ? () => ref.read(gradesStateProvider.notifier).selectPeriod(
-                            gradesState.periods[_previousPeriodIndex(gradesState)!].codePeriode,
-                          )
-                      : null,
-                  onNextPeriod: _nextPeriodIndex(gradesState) != null
-                      ? () => ref.read(gradesStateProvider.notifier).selectPeriod(
-                            gradesState.periods[_nextPeriodIndex(gradesState)!].codePeriode,
-                          )
-                      : null,
-                  periodIndex: _currentPeriodIndex(gradesState),
-                  periodCount: gradesState.periods.length,
-                ),
+              DashboardHeader(
+                firstName: childName,
+                subtitle: selectedChild?.classe,
+                unreadGrades: unreadGrades,
+                palette: palette,
+                onNotifications: () => context.push('/new-grades'),
+                onSettings: () => context.push('/settings'),
+              ),
+              const SizedBox(height: 20),
+
+              // Carte principale : moyenne, tendance et courbe d'évolution
+              AverageTrendCard(
+                average: average,
+                periodName: periodName,
+                goal: goal,
+                evolution: averageEvolution(gradesState.filteredGrades),
+                palette: palette,
+                onSetGoal: () => _showGoalDialog(context, ref, goal, palette),
+                onPreviousPeriod: _previousPeriodIndex(gradesState) != null
+                    ? () => ref.read(gradesStateProvider.notifier).selectPeriod(
+                          gradesState.periods[_previousPeriodIndex(gradesState)!].codePeriode,
+                        )
+                    : null,
+                onNextPeriod: _nextPeriodIndex(gradesState) != null
+                    ? () => ref.read(gradesStateProvider.notifier).selectPeriod(
+                          gradesState.periods[_nextPeriodIndex(gradesState)!].codePeriode,
+                        )
+                    : null,
+                periodIndex: _currentPeriodIndex(gradesState),
+                periodCount: gradesState.periods.length,
               ),
 
               const SizedBox(height: ChanelTheme.spacing4),
@@ -270,33 +216,35 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 nextCourse: nextCourse,
               ),
 
-              // Section statistiques (toujours visible)
-              _buildSectionTitle('VOS NOTES', palette),
+              // Raccourcis
+              SectionTitle(title: 'Raccourcis', palette: palette),
               const SizedBox(height: ChanelTheme.spacing3),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: DashboardStatCard(
-                      icon: Icons.school,
-                      label: 'Matières',
-                      value: gradesState.gradesBySubject.length.toString(),
-                      subtitle: '${gradesState.grades.length} notes',
-                      palette: palette,
-                      onTap: () => context.go('/averages'),
-                    ),
+              QuickActionsGrid(
+                palette: palette,
+                actions: [
+                  QuickAction(
+                    icon: Icons.school_outlined,
+                    label: 'Moyennes',
+                    color: palette.primary,
+                    onTap: () => context.go('/averages'),
                   ),
-                  const SizedBox(width: ChanelTheme.spacing3),
-                  Expanded(
-                    child: DashboardStatCard(
-                      icon: Icons.analytics_outlined,
-                      label: 'Statistiques',
-                      value: average?.toStringAsFixed(1) ?? '--',
-                      subtitle: 'Voir l\'évolution',
-                      accentColor: palette.primary,
-                      palette: palette,
-                      onTap: () => context.go('/statistics'),
-                    ),
+                  QuickAction(
+                    icon: Icons.insights_rounded,
+                    label: 'Statistiques',
+                    color: palette.secondary,
+                    onTap: () => context.go('/statistics'),
+                  ),
+                  QuickAction(
+                    icon: Icons.calculate_outlined,
+                    label: 'Simulateur',
+                    color: palette.accent,
+                    onTap: () => context.go('/simulation'),
+                  ),
+                  QuickAction(
+                    icon: Icons.emoji_events_outlined,
+                    label: 'Badges',
+                    color: palette.secondary,
+                    onTap: () => context.go('/badges'),
                   ),
                 ],
               ),
@@ -314,6 +262,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -418,19 +367,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             child: const Text('Valider'),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(String title, AppColorPalette palette) {
-    return Padding(
-      padding: const EdgeInsets.only(left: ChanelTheme.spacing1),
-      child: Text(
-        title,
-        style: ChanelTypography.labelSmall.copyWith(
-          color: palette.textTertiary,
-          letterSpacing: 1.5,
-        ),
       ),
     );
   }
@@ -607,62 +543,38 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     // Ajouter titre de section et espacement final
     return [
-      _buildSectionTitle('ALERTES', palette),
+      SectionTitle(title: 'À suivre', palette: palette),
       const SizedBox(height: ChanelTheme.spacing3),
       ...result,
-      const SizedBox(height: ChanelTheme.spacing4),
+      const SizedBox(height: ChanelTheme.spacing6),
     ];
   }
 
   /// Titre « Dernières notes » + accès au fil complet avec compteur de non lues
   Widget _buildRecentGradesHeader(AppColorPalette palette) {
     final unread = ref.watch(unreadGradesCountProvider);
-    return Row(
-      children: [
-        Expanded(child: _buildSectionTitle('DERNIÈRES NOTES', palette)),
-        InkWell(
-          borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-          onTap: () => context.push('/new-grades'),
-          child: ConstrainedBox(
-            // Cible tactile minimale 44pt
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: ChanelTheme.spacing2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (unread > 0) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: palette.info,
-                        borderRadius: BorderRadius.circular(ChanelTheme.radiusFull),
-                      ),
-                      child: Text(
-                        unread == 1 ? '1 nouvelle' : '$unread nouvelles',
-                        style: ChanelTypography.labelSmall.copyWith(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: ChanelTheme.spacing2),
-                  ],
-                  Text(
-                    'Tout voir',
-                    style: ChanelTypography.labelSmall.copyWith(
-                      color: palette.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, size: 16, color: palette.primary),
-                ],
+    return SectionTitle(
+      title: 'Dernières notes',
+      palette: palette,
+      actionLabel: 'Tout voir',
+      onAction: () => context.push('/new-grades'),
+      trailing: unread > 0
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: palette.secondary.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(ChanelTheme.radiusFull),
               ),
-            ),
-          ),
-        ),
-      ],
+              child: Text(
+                unread == 1 ? '1 nouvelle' : '$unread nouvelles',
+                style: TextStyle(
+                  color: palette.secondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          : null,
     );
   }
 
@@ -673,10 +585,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final lastViewed = ref.watch(gradeArrivalProvider).lastViewed;
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusLg),
-        border: Border.all(color: palette.borderLight),
+        borderRadius: BorderRadius.circular(kSoftRadius),
+        border: Border.all(color: palette.borderLight.withValues(alpha: 0.6)),
+        boxShadow: [
+          BoxShadow(
+            color: palette.textPrimary.withValues(alpha: 0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: ListView.separated(
         shrinkWrap: true,
@@ -782,9 +702,8 @@ class _NewPeriodBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(ChanelTheme.spacing4),
       decoration: BoxDecoration(
-        color: palette.info.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusLg),
-        border: Border.all(color: palette.info.withValues(alpha: 0.25)),
+        color: palette.primary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(kSoftRadius),
       ),
       child: Row(
         children: [
@@ -846,71 +765,45 @@ class _AlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return SoftCard(
+      palette: palette,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(ChanelTheme.spacing4),
-        decoration: BoxDecoration(
-          color: palette.backgroundCard,
-          borderRadius: BorderRadius.circular(ChanelTheme.radiusLg),
-          border: Border.all(color: palette.borderLight),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-              ),
-              child: Icon(icon, color: iconColor, size: 22),
-            ),
-            const SizedBox(width: ChanelTheme.spacing3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: ChanelTypography.labelSmall.copyWith(
-                      color: palette.textTertiary,
-                      letterSpacing: 1,
-                    ),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          TintedIcon(icon: icon, color: iconColor),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(fontSize: 13, color: palette.textSecondary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: isLarge ? 17 : 20,
+                    fontWeight: FontWeight.w800,
+                    color: palette.textPrimary,
                   ),
-                  const SizedBox(height: 2),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (subtitle.isNotEmpty)
                   Text(
-                    value,
-                    style: TextStyle(
-                      fontSize: isLarge ? 16 : 20,
-                      fontWeight: FontWeight.w700,
-                      color: palette.textPrimary,
-                    ),
+                    subtitle,
+                    style: TextStyle(fontSize: 13, color: palette.textTertiary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: palette.textMuted,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ],
-              ),
+              ],
             ),
-            Icon(
-              Icons.chevron_right,
-              color: palette.textTertiary,
-              size: 20,
-            ),
-          ],
-        ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: palette.textTertiary),
+        ],
       ),
     );
   }
@@ -992,289 +885,3 @@ class DashboardStatCard extends StatelessWidget {
   }
 }
 
-/// Carte de moyenne avec objectif
-class _AverageCard extends StatelessWidget {
-  final double? average;
-  final String averageStr;
-  final String? periodName;
-  final double? goal;
-  final AppColorPalette palette;
-  final GradesState gradesState;
-  final VoidCallback onSetGoal;
-  final VoidCallback? onPreviousPeriod;
-  final VoidCallback? onNextPeriod;
-  final int? periodIndex;
-  final int periodCount;
-
-  const _AverageCard({
-    required this.average,
-    required this.averageStr,
-    required this.periodName,
-    required this.goal,
-    required this.palette,
-    required this.gradesState,
-    required this.onSetGoal,
-    this.onPreviousPeriod,
-    this.onNextPeriod,
-    this.periodIndex,
-    this.periodCount = 0,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = average != null ? palette.gradeColor(average!) : palette.primary;
-
-    // Calcul de la progression vers l'objectif
-    double? progress;
-    String? progressText;
-    Color? progressColor;
-
-    if (goal != null && average != null) {
-      progress = (average! / goal!).clamp(0.0, 1.0);
-      final diff = average! - goal!;
-      if (diff >= 0) {
-        progressText = '+${diff.toStringAsFixed(2)} pts';
-        progressColor = palette.success;
-      } else {
-        progressText = '${diff.toStringAsFixed(2)} pts';
-        progressColor = palette.error;
-      }
-    }
-
-    return GestureDetector(
-      onHorizontalDragEnd: (details) {
-        if (details.primaryVelocity == null) return;
-        if (details.primaryVelocity! < -200) {
-          onNextPeriod?.call();
-        } else if (details.primaryVelocity! > 200) {
-          onPreviousPeriod?.call();
-        }
-      },
-      child: Container(
-      padding: const EdgeInsets.all(ChanelTheme.spacing4),
-      decoration: BoxDecoration(
-        color: palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusLg),
-        border: Border.all(color: palette.borderLight),
-        boxShadow: [
-          BoxShadow(
-            color: palette.textPrimary.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(ChanelTheme.radiusSm),
-                ),
-                child: Icon(Icons.school, color: color, size: 20),
-              ),
-              const SizedBox(width: ChanelTheme.spacing3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'MOYENNE GÉNÉRALE',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: palette.textTertiary,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    if (periodName != null)
-                      Text(
-                        periodName!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: palette.textMuted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              // Bouton objectif
-              GestureDetector(
-                onTap: onSetGoal,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: ChanelTheme.spacing2,
-                    vertical: ChanelTheme.spacing1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: goal != null
-                        ? palette.primary.withValues(alpha: 0.1)
-                        : palette.backgroundTertiary,
-                    borderRadius: BorderRadius.circular(ChanelTheme.radiusSm),
-                    border: Border.all(
-                      color: goal != null
-                          ? palette.primary.withValues(alpha: 0.3)
-                          : palette.borderLight,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.flag,
-                        size: 14,
-                        color: goal != null ? palette.primary : palette.textMuted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        goal != null ? '${goal!.toStringAsFixed(1)}' : 'Objectif',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: goal != null ? palette.primary : palette.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const Spacer(),
-
-          // Moyenne et progression
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              // Moyenne
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    averageStr,
-                    style: TextStyle(
-                      fontSize: 42,
-                      fontWeight: FontWeight.w700,
-                      color: palette.textPrimary,
-                      letterSpacing: -1,
-                      height: 1,
-                    ),
-                  ),
-                  Text(
-                    '/ 20',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-
-              const Spacer(),
-
-              // Indicateur objectif
-              if (goal != null && average != null) ...[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      progressText!,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: progressColor,
-                      ),
-                    ),
-                    Text(
-                      'vs objectif ${goal!.toStringAsFixed(1)}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: palette.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ] else if (goal == null) ...[
-                GestureDetector(
-                  onTap: onSetGoal,
-                  child: Text(
-                    'Définir un objectif',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: palette.primary,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-
-          // Barre de progression si objectif défini
-          if (goal != null && average != null) ...[
-            const SizedBox(height: ChanelTheme.spacing3),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(ChanelTheme.radiusFull),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                backgroundColor: palette.backgroundTertiary,
-                valueColor: AlwaysStoppedAnimation(
-                  average! >= goal! ? palette.success : palette.primary,
-                ),
-              ),
-            ),
-          ],
-
-          // Indicateurs de période (points) + flèches
-          if (periodCount > 1) ...[
-            const SizedBox(height: ChanelTheme.spacing2),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.chevron_left,
-                  size: 16,
-                  color: onPreviousPeriod != null
-                      ? palette.textSecondary
-                      : palette.textTertiary.withValues(alpha: 0.3),
-                ),
-                const SizedBox(width: ChanelTheme.spacing2),
-                ...List.generate(periodCount, (i) {
-                  final isActive = i == periodIndex;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: isActive ? 16 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: isActive
-                          ? palette.primary
-                          : palette.textTertiary.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(ChanelTheme.radiusFull),
-                    ),
-                  );
-                }),
-                const SizedBox(width: ChanelTheme.spacing2),
-                Icon(
-                  Icons.chevron_right,
-                  size: 16,
-                  color: onNextPeriod != null
-                      ? palette.textSecondary
-                      : palette.textTertiary.withValues(alpha: 0.3),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    ));
-  }
-}

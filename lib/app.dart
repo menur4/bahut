@@ -172,7 +172,7 @@ class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
       barBackgroundColor: lightPalette.backgroundPrimary,
       textTheme: CupertinoTextThemeData(
         primaryColor: lightPalette.primary,
-        textStyle: TextStyle(color: lightPalette.textPrimary),
+        textStyle: TextStyle(fontFamily: 'Urbanist', color: lightPalette.textPrimary),
       ),
     );
 
@@ -184,7 +184,7 @@ class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
       barBackgroundColor: darkPalette.backgroundPrimary,
       textTheme: CupertinoTextThemeData(
         primaryColor: darkPalette.primary,
-        textStyle: TextStyle(color: darkPalette.textPrimary),
+        textStyle: TextStyle(fontFamily: 'Urbanist', color: darkPalette.textPrimary),
       ),
     );
 
