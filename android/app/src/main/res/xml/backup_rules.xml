@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sauvegarde automatique Android (Android 11 et moins).
+  Seules les préférences de l'app sont sauvegardées : badges, objectifs,
+  réglages, historique des notes vues / arrivées.
+  Exclus de fait (liste d'inclusion) : stockage chiffré (identifiants, jetons,
+  appareil de confiance — clés liées au téléphone), photos en cache,
+  état WorkManager et notifications programmées (recréés au lancement).
+-->
+<full-backup-content>
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+</full-backup-content>
