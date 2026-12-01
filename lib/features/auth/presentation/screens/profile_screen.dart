@@ -1,19 +1,20 @@
-import 'dart:typed_data';
-
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_platform_widgets/flutter_platform_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/theme/app_themes.dart';
-import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../router/app_router.dart';
+import '../../../../shared/widgets/soft_ui.dart';
+import '../../../dashboard/domain/average_evolution.dart';
+import '../../../homework/presentation/providers/homework_provider.dart';
+import '../../../new_grades/presentation/providers/new_grades_provider.dart';
+import '../../data/models/user_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/child_photo_provider.dart';
 import '../../../grades/presentation/providers/grades_provider.dart';
 import '../../../gamification/domain/models/badge_model.dart';
 import '../../../gamification/presentation/providers/badges_provider.dart';
@@ -27,30 +28,12 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  Uint8List? _photoBytes;
-  bool _photoLoading = false;
-  String? _lastPhotoUrl;
   String _appVersion = '';
 
   @override
   void initState() {
     super.initState();
     _loadAppVersion();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadPhoto();
-
-      // Écouter les changements de l'enfant sélectionné
-      ref.listenManual(
-        authStateProvider.select((s) => s.selectedChild?.id),
-        (previous, next) {
-          if (next != null && next != previous) {
-            _photoBytes = null;
-            _lastPhotoUrl = null;
-            _loadPhoto();
-          }
-        },
-      );
-    });
   }
 
   Future<void> _loadAppVersion() async {
@@ -58,61 +41,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (mounted) {
       setState(() {
         _appVersion = 'v${packageInfo.version}';
-      });
-    }
-  }
-
-  Future<void> _loadPhoto() async {
-    final authState = ref.read(authStateProvider);
-    final selectedChild = authState.selectedChild;
-
-    if (selectedChild?.photo == null || selectedChild!.photo!.isEmpty) {
-      return;
-    }
-
-    var photoUrl = selectedChild.photo!;
-    if (photoUrl.startsWith('//')) {
-      photoUrl = 'https:$photoUrl';
-    }
-
-    if (photoUrl == _lastPhotoUrl && _photoBytes != null) {
-      return;
-    }
-
-    setState(() {
-      _photoLoading = true;
-      _lastPhotoUrl = photoUrl;
-    });
-
-    try {
-      final dio = Dio();
-      final response = await dio.get<List<int>>(
-        photoUrl,
-        options: Options(
-          responseType: ResponseType.bytes,
-          headers: {
-            'User-Agent': ApiConstants.userAgent,
-            'Referer': 'https://www.ecoledirecte.com/',
-            'Accept': 'image/*',
-            'Origin': 'https://www.ecoledirecte.com',
-          },
-        ),
-      );
-
-      if (response.statusCode == 200 && response.data != null) {
-        setState(() {
-          _photoBytes = Uint8List.fromList(response.data!);
-          _photoLoading = false;
-        });
-      } else {
-        setState(() {
-          _photoLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('[PROFILE] Erreur chargement photo: $e');
-      setState(() {
-        _photoLoading = false;
       });
     }
   }
@@ -297,332 +225,327 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final authState = ref.watch(authStateProvider);
     final selectedChild = authState.selectedChild;
     final palette = ref.watch(currentPaletteProvider);
+    final themeMode = ref.watch(themeModeProvider);
+    final unread = ref.watch(unreadGradesCountProvider);
+    final otherAccounts = authState.savedAccounts
+        .where((a) => a.username != authState.currentUsername)
+        .toList();
 
-    return PlatformScaffold(
-      backgroundColor: palette.backgroundSecondary,
-      appBar: PlatformAppBar(
-        title: Text(
-          'PROFIL',
-          style: ChanelTypography.titleMedium.copyWith(
-            letterSpacing: ChanelTypography.letterSpacingWider,
-            color: palette.textPrimary,
-          ),
-        ),
-        material: (_, __) => MaterialAppBarData(
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: palette.backgroundPrimary,
-        ),
-        cupertino: (_, __) => CupertinoNavigationBarData(
-          border: null,
-          backgroundColor: palette.backgroundPrimary,
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          children: [
+            Text(
+              'Profil',
+              style: TextStyle(
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+                color: palette.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            if (selectedChild != null) ...[
+              _ProfileCard(child: selectedChild, palette: palette),
+              const SizedBox(height: 16),
+            ],
+
+            _BadgesPreviewSection(
+              palette: palette,
+              onTap: () => context.push(AppRoutes.badges),
+            ),
+            const SizedBox(height: 24),
+
+            // Compte
+            SectionTitle(title: 'Compte', palette: palette),
+            const SizedBox(height: 12),
+            SoftListGroup(
+              palette: palette,
+              children: [
+                SoftListTile(
+                  icon: Icons.notifications_none_rounded,
+                  color: palette.secondary,
+                  title: 'Nouvelles notes',
+                  subtitle: unread > 0
+                      ? '$unread non lue${unread > 1 ? 's' : ''}'
+                      : 'Les notes dans l\'ordre d\'arrivée',
+                  onTap: () => context.push('/new-grades'),
+                  palette: palette,
+                ),
+                SoftListTile(
+                  icon: Icons.tune_rounded,
+                  color: palette.primary,
+                  title: 'Réglages',
+                  subtitle: 'Thème, rappels, synchronisation, sécurité',
+                  onTap: () => context.push(AppRoutes.settings),
+                  palette: palette,
+                ),
+                if (authState.hasMultipleChildren)
+                  SoftListTile(
+                    icon: Icons.switch_account_outlined,
+                    color: palette.info,
+                    title: 'Changer d\'enfant',
+                    subtitle: 'Basculer vers un autre profil',
+                    onTap: () => context.go(AppRoutes.children),
+                    palette: palette,
+                  ),
+                for (final account in otherAccounts)
+                  SoftListTile(
+                    icon: Icons.person_outline_rounded,
+                    color: palette.accent,
+                    title: account.displayName,
+                    subtitle: account.children.isNotEmpty
+                        ? 'Basculer · ${account.children.map((c) => c.prenom).join(', ')}'
+                        : 'Basculer vers ce compte',
+                    onTap: () => _switchAccount(account, palette),
+                    trailing: IconButton(
+                      tooltip: 'Retirer ce compte',
+                      icon: Icon(Icons.close_rounded, color: palette.textTertiary),
+                      onPressed: () => _removeSavedAccount(account.username, palette),
+                    ),
+                    palette: palette,
+                  ),
+                SoftListTile(
+                  icon: Icons.person_add_alt_outlined,
+                  color: palette.info,
+                  title: 'Ajouter un compte',
+                  subtitle: 'Se connecter avec un autre identifiant',
+                  onTap: () => _showAddAccountSheet(palette),
+                  palette: palette,
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // Préférences
+            SectionTitle(title: 'Préférences', palette: palette),
+            const SizedBox(height: 12),
+            SoftCard(
+              palette: palette,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Apparence',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  PillSegmentedControl(
+                    labels: const ['Système', 'Clair', 'Sombre'],
+                    selectedIndex: switch (themeMode) {
+                      ThemeMode.system => 0,
+                      ThemeMode.light => 1,
+                      ThemeMode.dark => 2,
+                    },
+                    onChanged: (i) => ref.read(themeModeProvider.notifier).setThemeMode(
+                          const [ThemeMode.system, ThemeMode.light, ThemeMode.dark][i],
+                        ),
+                    palette: palette,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Déconnexion
+            SoftListGroup(
+              palette: palette,
+              children: [
+                SoftListTile(
+                  icon: Icons.logout_rounded,
+                  color: palette.error,
+                  title: 'Se déconnecter',
+                  titleColor: palette.error,
+                  onTap: () => _logout(palette),
+                  trailing: const SizedBox.shrink(),
+                  palette: palette,
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Bahut $_appVersion',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: palette.textTertiary),
+            ),
+          ],
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(ChanelTheme.spacing4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Carte profil enfant
-            if (selectedChild != null)
+    );
+  }
+}
+
+/// Carte élève : photo, nom, classe, chiffres clés
+class _ProfileCard extends ConsumerWidget {
+  final ChildModel child;
+  final AppColorPalette palette;
+
+  const _ProfileCard({required this.child, required this.palette});
+
+  static String _cap(String s) => s
+      .toLowerCase()
+      .split(RegExp(r'(?=[ -])'))
+      .map((p) {
+        final lead = p.startsWith(' ') || p.startsWith('-') ? p[0] : '';
+        final w = lead.isEmpty ? p : p.substring(1);
+        return w.isEmpty ? p : '$lead${w[0].toUpperCase()}${w.substring(1)}';
+      })
+      .join();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photo = ref.watch(childPhotoProvider(child)).valueOrNull;
+    final gradesState = ref.watch(gradesStateProvider);
+    final badges = ref.watch(badgesProvider);
+    final pendingHomework = ref.watch(homeworkStateProvider).pendingCount;
+
+    // Moyenne : période sélectionnée, sinon la dernière période avec des notes
+    var grades = gradesState.filteredGrades;
+    if (grades.isEmpty) {
+      for (final p in gradesState.periods.reversed) {
+        final g = gradesState.grades.where((x) => x.codePeriode == p.codePeriode).toList();
+        if (g.isNotEmpty) {
+          grades = g;
+          break;
+        }
+      }
+    }
+    final average = generalAverageOf(grades);
+    final name = '${_cap(child.prenom)} ${_cap(child.nom)}'.trim();
+
+    return SoftCard(
+      palette: palette,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        children: [
+          Row(
+            children: [
               Container(
-                padding: const EdgeInsets.all(ChanelTheme.spacing6),
+                width: 76,
+                height: 76,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: palette.backgroundCard,
-                  borderRadius: BorderRadius.circular(ChanelTheme.radiusLg),
-                  border: Border.all(color: palette.borderLight),
+                  shape: BoxShape.circle,
+                  color: palette.primaryLight.withValues(alpha: 0.35),
+                  border: Border.all(
+                    color: palette.primaryLight.withValues(alpha: 0.8),
+                    width: 2.5,
+                  ),
+                  image: photo != null
+                      ? DecorationImage(
+                          image: MemoryImage(photo),
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                        )
+                      : null,
                 ),
-                child: Column(
-                  children: [
-                    // Avatar
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        color: palette.backgroundTertiary,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: palette.borderLight,
-                          width: 2,
+                child: photo == null
+                    ? Text(
+                        child.prenom.isNotEmpty ? child.prenom[0].toUpperCase() : '?',
+                        style: TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          color: palette.primaryDark,
                         ),
-                      ),
-                      child: _photoLoading
-                          ? Center(
-                              child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: palette.textMuted,
-                                ),
-                              ),
-                            )
-                          : _photoBytes != null
-                              ? ClipOval(
-                                  child: Image.memory(
-                                    _photoBytes!,
-                                    width: 80,
-                                    height: 80,
-                                    fit: BoxFit.cover,
-                                  ),
-                                )
-                              : _buildInitials(selectedChild, palette),
-                    ),
-
-                    const SizedBox(height: ChanelTheme.spacing4),
-
-                    // Nom
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      selectedChild.fullName,
-                      style: ChanelTypography.headlineMedium.copyWith(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
                         color: palette.textPrimary,
                       ),
-                      textAlign: TextAlign.center,
                     ),
-
-                    // Classe
-                    if (selectedChild.classe != null) ...[
-                      const SizedBox(height: ChanelTheme.spacing1),
-                      Text(
-                        selectedChild.classe!,
-                        style: ChanelTypography.bodyMedium.copyWith(
-                          color: palette.textSecondary,
+                    if (child.classe != null && child.classe!.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: palette.primary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          child.classe!,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: palette.primaryDark,
+                          ),
                         ),
                       ),
                     ],
                   ],
                 ),
               ),
-
-            const SizedBox(height: ChanelTheme.spacing6),
-
-            // Section Badges
-            _BadgesPreviewSection(
-              palette: palette,
-              onTap: () => context.push(AppRoutes.badges),
-            ),
-
-            const SizedBox(height: ChanelTheme.spacing6),
-
-            // Section Comptes (visible uniquement si contenu)
-            Builder(builder: (context) {
-              final otherAccounts = authState.savedAccounts
-                  .where((a) => a.username != authState.currentUsername)
-                  .toList();
-              final hasAccountSection = authState.hasMultipleChildren || otherAccounts.isNotEmpty;
-
-              if (!hasAccountSection) return const SizedBox.shrink();
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'COMPTES',
-                    style: ChanelTypography.labelMedium.copyWith(
-                      letterSpacing: ChanelTypography.letterSpacingWider,
-                      color: palette.textTertiary,
-                    ),
-                  ),
-                  const SizedBox(height: ChanelTheme.spacing3),
-
-                  // Changer d'enfant (si plusieurs enfants sur le compte actif)
-                  if (authState.hasMultipleChildren) ...[
-                    _SettingsCard(
-                      icon: Icons.switch_account,
-                      title: 'Changer d\'enfant',
-                      subtitle: 'Basculer vers un autre profil',
-                      onTap: () => context.go(AppRoutes.children),
-                      palette: palette,
-                    ),
-                    const SizedBox(height: ChanelTheme.spacing2),
-                  ],
-
-                  // Comptes sauvegardés (autres comptes)
-                  ...otherAccounts.map((account) => Padding(
-                        padding: const EdgeInsets.only(bottom: ChanelTheme.spacing2),
-                        child: _AccountCard(
-                          account: account,
-                          palette: palette,
-                          onSwitch: () => _switchAccount(account, palette),
-                          onRemove: () => _removeSavedAccount(account.username, palette),
-                        ),
-                      )),
-
-                  // Ajouter un compte
-                  _SettingsCard(
-                    icon: Icons.add_circle_outline,
-                    title: 'Ajouter un compte',
-                    subtitle: 'Se connecter avec un autre identifiant',
-                    onTap: () => _showAddAccountSheet(palette),
-                    palette: palette,
-                  ),
-
-                  const SizedBox(height: ChanelTheme.spacing6),
-                ],
-              );
-            }),
-
-            // Déconnexion
-            _SettingsCard(
-              icon: Icons.logout,
-              title: 'Déconnexion',
-              subtitle: 'Se déconnecter d\'École Directe',
-              iconColor: palette.error,
-              onTap: () => _logout(palette),
-              palette: palette,
-            ),
-
-            const SizedBox(height: ChanelTheme.spacing8),
-
-            // Version
-            Text(
-              'Bahut $_appVersion',
-              textAlign: TextAlign.center,
-              style: ChanelTypography.labelSmall.copyWith(
-                color: palette.textMuted,
+            ],
+          ),
+          const SizedBox(height: 16),
+          Divider(height: 1, color: palette.borderLight),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _Stat(
+                value: average != null
+                    ? average.toStringAsFixed(2).replaceAll('.', ',')
+                    : '--',
+                label: 'Moyenne',
+                palette: palette,
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInitials(dynamic child, AppColorPalette palette) {
-    final initials = '${child.prenom.isNotEmpty ? child.prenom[0] : ''}${child.nom.isNotEmpty ? child.nom[0] : ''}'.toUpperCase();
-    return Center(
-      child: Text(
-        initials,
-        style: ChanelTypography.headlineMedium.copyWith(
-          color: palette.textSecondary,
-        ),
+              _Stat(value: '${grades.length}', label: 'Notes', palette: palette),
+              _Stat(
+                value: '${badges.unlockedCount}',
+                label: 'Badges',
+                palette: palette,
+              ),
+              _Stat(value: '$pendingHomework', label: 'Devoirs', palette: palette),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Carte pour un compte sauvegardé (accès rapide)
-class _AccountCard extends StatelessWidget {
-  final SavedAccount account;
+class _Stat extends StatelessWidget {
+  final String value;
+  final String label;
   final AppColorPalette palette;
-  final VoidCallback onSwitch;
-  final VoidCallback onRemove;
 
-  const _AccountCard({
-    required this.account,
-    required this.palette,
-    required this.onSwitch,
-    required this.onRemove,
-  });
+  const _Stat({required this.value, required this.label, required this.palette});
 
   @override
   Widget build(BuildContext context) {
-    final childInfo = account.children.isNotEmpty
-        ? account.children.map((c) => c.prenom).join(', ')
-        : null;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-        border: Border.all(color: palette.borderLight),
-      ),
-      child: ListTile(
-        onTap: onSwitch,
-        leading: CircleAvatar(
-          radius: 20,
-          backgroundColor: palette.backgroundTertiary,
-          child: Text(
-            account.initiale,
-            style: ChanelTypography.bodyLarge.copyWith(
-              color: palette.textSecondary,
-              fontWeight: FontWeight.w600,
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: palette.textPrimary,
             ),
           ),
-        ),
-        title: Text(
-          account.displayName,
-          style: ChanelTypography.bodyLarge.copyWith(color: palette.textPrimary),
-        ),
-        subtitle: Text(
-          childInfo != null ? 'Enfants : $childInfo' : account.typeCompte,
-          style: ChanelTypography.bodySmall.copyWith(color: palette.textTertiary),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Basculer',
-              style: ChanelTypography.bodySmall.copyWith(color: palette.accent),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              icon: Icon(Icons.close, size: 18, color: palette.textMuted),
-              onPressed: onRemove,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingsCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  final Color? iconColor;
-  final AppColorPalette? palette;
-
-  const _SettingsCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.trailing,
-    this.onTap,
-    this.iconColor,
-    this.palette,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = palette ?? AppThemes.classique;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: ChanelTheme.spacing2),
-      decoration: BoxDecoration(
-        color: p.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-        border: Border.all(color: p.borderLight),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        leading: Icon(
-          icon,
-          color: iconColor ?? p.textSecondary,
-        ),
-        title: Text(
-          title,
-          style: ChanelTypography.bodyLarge.copyWith(
-            color: p.textPrimary,
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: ChanelTypography.bodySmall.copyWith(
-            color: p.textTertiary,
-          ),
-        ),
-        trailing: trailing ?? (onTap != null
-            ? Icon(
-                Icons.chevron_right,
-                color: p.textMuted,
-              )
-            : null),
+          const SizedBox(height: 2),
+          Text(label, style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+        ],
       ),
     );
   }
@@ -651,130 +574,101 @@ class _BadgesPreviewSection extends ConsumerWidget {
       ..sort((a, b) => b.unlockedAt.compareTo(a.unlockedAt));
     final displayBadges = recentBadges.take(4).toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'BADGES',
-          style: ChanelTypography.labelMedium.copyWith(
-            letterSpacing: ChanelTypography.letterSpacingWider,
-            color: palette.textTertiary,
-          ),
-        ),
-        const SizedBox(height: ChanelTheme.spacing3),
-        GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(ChanelTheme.spacing4),
-            decoration: BoxDecoration(
-              color: palette.backgroundCard,
-              borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-              border: Border.all(color: palette.borderLight),
-            ),
-            child: Column(
-              children: [
-                // Header avec progression
-                Row(
+    return SoftCard(
+      palette: palette,
+      onTap: onTap,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              TintedIcon(
+                icon: Icons.emoji_events_outlined,
+                color: palette.accent,
+                size: 44,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('🏆', style: TextStyle(fontSize: 28)),
-                    const SizedBox(width: ChanelTheme.spacing3),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${badgesState.unlockedCount} / ${badgesState.totalBadges} badges',
-                            style: ChanelTypography.titleSmall.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              ChanelTheme.radiusFull,
-                            ),
-                            child: LinearProgressIndicator(
-                              value: progress,
-                              minHeight: 6,
-                              backgroundColor: palette.backgroundTertiary,
-                              valueColor: AlwaysStoppedAnimation(palette.primary),
-                            ),
-                          ),
-                        ],
+                    Text(
+                      'Badges',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: palette.textPrimary,
                       ),
                     ),
-                    const SizedBox(width: ChanelTheme.spacing2),
-                    if (badgesState.unseenCount > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.error,
-                          borderRadius: BorderRadius.circular(
-                            ChanelTheme.radiusFull,
-                          ),
-                        ),
-                        child: Text(
-                          '${badgesState.unseenCount} new',
-                          style: ChanelTypography.labelSmall.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      )
-                    else
-                      Icon(
-                        Icons.chevron_right,
-                        color: palette.textMuted,
-                      ),
+                    Text(
+                      '${badgesState.unlockedCount} sur ${badgesState.totalBadges} débloqués',
+                      style: TextStyle(fontSize: 13, color: palette.textSecondary),
+                    ),
                   ],
                 ),
-
-                // Badges récents
-                if (displayBadges.isNotEmpty) ...[
-                  const SizedBox(height: ChanelTheme.spacing4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: displayBadges.map((unlockedBadge) {
-                      final badge = BadgeDefinitions.getById(unlockedBadge.badgeId);
-                      if (badge == null) return const SizedBox.shrink();
-
-                      return Container(
-                        margin: const EdgeInsets.only(right: ChanelTheme.spacing2),
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: badge.rarity.color.withOpacity(0.15),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: badge.rarity.color.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            badge.icon,
-                            style: const TextStyle(fontSize: 22),
-                          ),
-                        ),
-                      );
-                    }).toList(),
+              ),
+              if (badgesState.unseenCount > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: palette.secondary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ] else ...[
-                  const SizedBox(height: ChanelTheme.spacing3),
-                  Text(
-                    'Ajoute des notes pour débloquer tes premiers badges !',
-                    style: ChanelTypography.bodySmall.copyWith(
-                      color: palette.textTertiary,
+                  child: Text(
+                    badgesState.unseenCount == 1
+                        ? '1 nouveau'
+                        : '${badgesState.unseenCount} nouveaux',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: palette.secondary,
                     ),
                   ),
-                ],
-              ],
+                )
+              else
+                Icon(Icons.chevron_right_rounded, color: palette.textTertiary),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 8,
+              backgroundColor: palette.textPrimary.withValues(alpha: 0.06),
+              valueColor: AlwaysStoppedAnimation(palette.accent),
             ),
           ),
-        ),
-      ],
+          if (displayBadges.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: displayBadges.map((unlockedBadge) {
+                final badge = BadgeDefinitions.getById(unlockedBadge.badgeId);
+                if (badge == null) return const SizedBox.shrink();
+                return Container(
+                  margin: const EdgeInsets.only(right: 8),
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: badge.rarity.color.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(badge.icon, style: const TextStyle(fontSize: 22)),
+                  ),
+                );
+              }).toList(),
+            ),
+          ] else ...[
+            const SizedBox(height: 10),
+            Text(
+              'Les premiers badges arrivent avec les premières notes.',
+              style: TextStyle(fontSize: 13, color: palette.textTertiary),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

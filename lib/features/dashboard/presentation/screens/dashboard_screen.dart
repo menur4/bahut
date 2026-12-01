@@ -518,7 +518,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           icon: Icons.schedule,
           iconColor: palette.primary,
           title: 'Prochain cours',
-          value: nextCourse.displayMatiere,
+          value: prettySubject(nextCourse.displayMatiere),
           subtitle: '${nextCourse.startTimeFormatted} • ${nextCourse.salle ?? ""}',
           onTap: () => context.go('/schedule'),
           palette: palette,

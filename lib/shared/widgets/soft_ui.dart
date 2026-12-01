@@ -360,3 +360,106 @@ class SubPageScaffold extends StatelessWidget {
     );
   }
 }
+
+/// Groupe de lignes dans une seule carte, séparées par des filets
+/// (« Compte », « Préférences »)
+class SoftListGroup extends StatelessWidget {
+  final List<Widget> children;
+  final AppColorPalette palette;
+
+  const SoftListGroup({super.key, required this.children, required this.palette});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) {
+        items.add(Divider(
+          height: 1,
+          indent: 76,
+          endIndent: 16,
+          color: palette.borderLight,
+        ));
+      }
+      items.add(children[i]);
+    }
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: softCardDecoration(palette),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(children: items),
+      ),
+    );
+  }
+}
+
+/// Ligne : icône teintée, titre, sous-titre, chevron ou élément à droite
+class SoftListTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  final AppColorPalette palette;
+  final Color? titleColor;
+
+  const SoftListTile({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.subtitle,
+    this.onTap,
+    this.trailing,
+    required this.palette,
+    this.titleColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 72),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              TintedIcon(icon: icon, color: color, size: 44),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: titleColor ?? palette.textPrimary,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty)
+                      Text(
+                        subtitle!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: palette.textSecondary),
+                      ),
+                  ],
+                ),
+              ),
+              if (trailing != null)
+                trailing!
+              else if (onTap != null)
+                Icon(Icons.chevron_right_rounded, color: palette.textTertiary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
