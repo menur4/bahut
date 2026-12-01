@@ -43,6 +43,10 @@ class AppConstants {
   /// du compte École Directe après plusieurs tentatives)
   static const String prefBackgroundReloginBlocked = 'background_relogin_blocked';
 
+  /// Rappels de devoirs (la veille) et de contrôles (J-2 et la veille)
+  static const String prefHomeworkRemindersEnabled = 'homework_reminders_enabled';
+  static const String prefTestRemindersEnabled = 'test_reminders_enabled';
+
   /// Clés pour la synchronisation des notes
   static const String prefGradesSyncEnabled = 'grades_sync_enabled';
   static const String prefGradesNotifyEnabled = 'grades_notify_enabled';

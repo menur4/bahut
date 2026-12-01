@@ -12,6 +12,7 @@ import 'core/theme/theme_provider.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/grades/presentation/providers/grades_provider.dart';
 import 'features/homework/presentation/providers/homework_provider.dart';
+import 'features/homework/presentation/providers/homework_reminders_provider.dart';
 import 'features/schedule/presentation/providers/schedule_provider.dart';
 import 'router/app_router.dart';
 
@@ -64,6 +65,10 @@ class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
       _router = ref.read(appRouterProvider);
       _router!.routerDelegate.addListener(_handleNotificationTap);
       _handleNotificationTap();
+
+      // Démarrer les rappels de devoirs/contrôles (reprogrammés à chaque
+      // chargement des devoirs)
+      ref.read(homeworkRemindersProvider);
 
       // Écouter les changements de données pour mettre à jour les widgets
       ref.listenManual(gradesStateProvider, (previous, next) {

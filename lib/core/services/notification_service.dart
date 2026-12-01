@@ -161,18 +161,6 @@ class NotificationService {
     await prefs.setBool(AppConstants.prefNotificationsEnabled, enabled);
   }
 
-  /// Vérifie si les rappels de devoirs sont activés
-  Future<bool> areHomeworkRemindersEnabled() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool('homework_reminders_enabled') ?? true;
-  }
-
-  /// Active ou désactive les rappels de devoirs
-  Future<void> setHomeworkRemindersEnabled(bool enabled) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('homework_reminders_enabled', enabled);
-  }
-
   /// Vérifie si les alertes de moyenne sont activées
   Future<bool> areAverageAlertsEnabled() async {
     final prefs = await SharedPreferences.getInstance();
@@ -243,132 +231,70 @@ class NotificationService {
   }
 
   // =============================================
-  // RAPPELS DE DEVOIRS
+  // RAPPELS DE DEVOIRS ET DE CONTRÔLES
   // =============================================
 
-  /// Programme un rappel pour un devoir
-  Future<void> scheduleHomeworkReminder({
-    required int homeworkId,
-    required String subject,
-    required String description,
-    required DateTime dueDate,
-    Duration reminderBefore = const Duration(days: 1),
+  /// Préfixes de payload des rappels (servent à les retrouver pour les annuler,
+  /// et à ouvrir l'onglet Devoirs au tap — voir app.dart)
+  static const String homeworkReminderPayload = 'homework:reminder';
+  static const String testReminderPayload = 'test:reminder';
+
+  /// Programme une notification locale à [when].
+  ///
+  /// Mode inexact : Android peut décaler de quelques minutes, mais aucune
+  /// permission « alarmes exactes » n'est requise (Android 12+).
+  Future<void> scheduleReminder({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime when,
+    required String payload,
   }) async {
     if (!_isInitialized) await initialize();
+    if (when.isBefore(DateTime.now())) return;
 
-    final isEnabled = await areNotificationsEnabled();
-    final remindersEnabled = await areHomeworkRemindersEnabled();
-    if (!isEnabled || !remindersEnabled) return;
-
-    final reminderTime = dueDate.subtract(reminderBefore);
-
-    // Ne pas programmer si la date est déjà passée
-    if (reminderTime.isBefore(DateTime.now())) return;
-
-    final androidDetails = AndroidNotificationDetails(
-      NotificationChannels.homeworkReminders,
-      'Rappels de devoirs',
-      channelDescription: 'Rappels pour les devoirs à rendre',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        NotificationChannels.homeworkReminders,
+        'Rappels de devoirs',
+        channelDescription: 'Rappels pour les devoirs à rendre',
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
     );
 
-    const iosDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
-
-    final details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
-    final title = '📚 Devoir à rendre demain';
-    final body = '$subject: ${_truncate(description, 100)}';
-
+    // TZDateTime.from conserve l'instant absolu de [when] (heure locale du
+    // téléphone), quelle que soit la zone tz.local
     await _notifications.zonedSchedule(
-      homeworkId,
+      id,
       title,
       body,
-      tz.TZDateTime.from(reminderTime, tz.local),
+      tz.TZDateTime.from(when, tz.local),
       details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
-      payload: 'homework:$homeworkId',
+      payload: payload,
     );
-
-    debugPrint('[NOTIF] Rappel programmé pour le devoir $homeworkId à $reminderTime');
   }
 
-  /// Programme un rappel pour un contrôle
-  Future<void> scheduleTestReminder({
-    required int testId,
-    required String subject,
-    required String description,
-    required DateTime testDate,
-  }) async {
+  /// Annule tous les rappels de devoirs et de contrôles programmés
+  Future<void> cancelAllReminders() async {
     if (!_isInitialized) await initialize();
-
-    final isEnabled = await areNotificationsEnabled();
-    final remindersEnabled = await areHomeworkRemindersEnabled();
-    if (!isEnabled || !remindersEnabled) return;
-
-    // Rappel 2 jours avant pour les contrôles
-    final reminderTime = testDate.subtract(const Duration(days: 2));
-
-    if (reminderTime.isBefore(DateTime.now())) return;
-
-    final androidDetails = AndroidNotificationDetails(
-      NotificationChannels.homeworkReminders,
-      'Rappels de devoirs',
-      channelDescription: 'Rappels pour les devoirs à rendre',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
-      color: const Color(0xFFFF9800), // Orange pour les contrôles
-    );
-
-    const iosDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
-
-    final details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
-    final title = '⚠️ Contrôle dans 2 jours';
-    final body = '$subject: ${_truncate(description, 100)}';
-
-    await _notifications.zonedSchedule(
-      testId + 100000, // Offset pour différencier des devoirs
-      title,
-      body,
-      tz.TZDateTime.from(reminderTime, tz.local),
-      details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      payload: 'test:$testId',
-    );
-  }
-
-  /// Annule un rappel de devoir
-  Future<void> cancelHomeworkReminder(int homeworkId) async {
-    await _notifications.cancel(homeworkId);
-    debugPrint('[NOTIF] Rappel annulé pour le devoir $homeworkId');
-  }
-
-  /// Annule tous les rappels de devoirs
-  Future<void> cancelAllHomeworkReminders() async {
-    // On ne peut pas annuler uniquement par canal, donc on garde une liste
-    // Pour l'instant, on annule tout
-    debugPrint('[NOTIF] Annulation de tous les rappels non implémentée');
+    final pending = await _notifications.pendingNotificationRequests();
+    for (final request in pending) {
+      final payload = request.payload ?? '';
+      if (payload == homeworkReminderPayload ||
+          payload == testReminderPayload) {
+        await _notifications.cancel(request.id);
+      }
+    }
   }
 
   // =============================================
@@ -484,12 +410,6 @@ class NotificationService {
   // =============================================
   // UTILITAIRES
   // =============================================
-
-  /// Tronque un texte à une longueur maximale
-  String _truncate(String text, int maxLength) {
-    if (text.length <= maxLength) return text;
-    return '${text.substring(0, maxLength - 3)}...';
-  }
 
   /// Annule toutes les notifications
   Future<void> cancelAll() async {

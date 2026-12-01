@@ -17,6 +17,7 @@ import '../../../../core/theme/chanel_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../calendar_sync/presentation/providers/calendar_sync_provider.dart';
+import '../../../homework/presentation/providers/homework_reminders_provider.dart';
 import '../../../sync/presentation/providers/background_sync_provider.dart';
 
 /// Écran des paramètres
@@ -398,6 +399,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ], palette),
                 const SizedBox(height: ChanelTheme.spacing6),
 
+                // Section Rappels
+                _buildRemindersSection(palette),
+                const SizedBox(height: ChanelTheme.spacing6),
+
                 // Section Synchronisation Globale
                 _buildSyncSection(palette),
 
@@ -452,6 +457,76 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
+    );
+  }
+
+  /// Rappels de devoirs et de contrôles (notifications programmées)
+  Widget _buildRemindersSection(AppColorPalette palette) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final reminders = ref.watch(homeworkRemindersProvider);
+        final notifier = ref.read(homeworkRemindersProvider.notifier);
+        final anyEnabled = reminders.homeworkEnabled || reminders.testsEnabled;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionHeader('RAPPELS', palette),
+            const SizedBox(height: ChanelTheme.spacing2),
+            _buildSettingsCard([
+              _SettingsTile(
+                icon: Icons.menu_book_outlined,
+                title: 'Rappels de devoirs',
+                subtitle: 'La veille vers 18 h, pour les devoirs du lendemain',
+                palette: palette,
+                trailing: PlatformSwitch(
+                  value: reminders.homeworkEnabled,
+                  onChanged: (value) {
+                    ref.read(hapticServiceProvider).selectionClick();
+                    notifier.setHomeworkEnabled(value);
+                  },
+                  material: (_, __) => MaterialSwitchData(
+                    activeColor: palette.primary,
+                  ),
+                ),
+              ),
+              const Divider(height: 1, indent: 72),
+              _SettingsTile(
+                icon: Icons.quiz_outlined,
+                title: 'Rappels de contrôles',
+                subtitle: '2 jours avant et la veille, vers 18 h',
+                palette: palette,
+                trailing: PlatformSwitch(
+                  value: reminders.testsEnabled,
+                  onChanged: (value) {
+                    ref.read(hapticServiceProvider).selectionClick();
+                    notifier.setTestsEnabled(value);
+                  },
+                  material: (_, __) => MaterialSwitchData(
+                    activeColor: palette.primary,
+                  ),
+                ),
+              ),
+            ], palette),
+            if (anyEnabled) ...[
+              const SizedBox(height: ChanelTheme.spacing2),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: ChanelTheme.spacing2),
+                child: Text(
+                  reminders.scheduledCount == 0
+                      ? 'Aucun rappel programmé pour le moment'
+                      : reminders.scheduledCount == 1
+                          ? '1 rappel programmé'
+                          : '${reminders.scheduledCount} rappels programmés',
+                  style: ChanelTypography.bodySmall.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 
