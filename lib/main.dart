@@ -9,9 +9,13 @@ import 'core/services/home_widget_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/quick_actions_service.dart';
 import 'core/services/spotlight_service.dart';
+import 'core/utils/logging.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Pas de logs en release (données sensibles lisibles via logcat)
+  configureLogging();
 
   // Initialiser les locales pour la date
   await initializeDateFormatting('fr_FR', null);

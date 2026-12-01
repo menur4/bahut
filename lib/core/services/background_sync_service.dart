@@ -12,6 +12,7 @@ import '../constants/app_constants.dart';
 import '../demo/demo_data.dart';
 import '../errors/exceptions.dart';
 import '../network/api_client.dart';
+import '../utils/logging.dart';
 import 'grade_arrival_store.dart';
 import 'trusted_device_store.dart';
 
@@ -48,6 +49,8 @@ const String backgroundSyncTaskTag = 'backgroundSync';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
+    // Isolate séparé : couper aussi les logs ici en release
+    configureLogging();
     debugPrint('[BACKGROUND_SYNC] Task started: $task');
 
     final prefs = await SharedPreferences.getInstance();

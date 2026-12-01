@@ -84,7 +84,7 @@ class ApiClient {
           // Diagnostic : noms des en-têtes reçus (sans les valeurs)
           final path = response.requestOptions.path;
           if (path.contains('login') || path.contains('doubleauth')) {
-            print('[API] En-têtes reçus: ${response.headers.map.keys.join(', ')}');
+            debugPrint('[API] En-têtes reçus: ${response.headers.map.keys.join(', ')}');
           }
           handler.next(response);
         },
@@ -102,7 +102,7 @@ class ApiClient {
 
   /// Obtient le cookie GTK nécessaire pour l'authentification
   Future<void> fetchGtk() async {
-    print('[API] Fetching GTK cookie...');
+    debugPrint('[API] Fetching GTK cookie...');
 
     _gtkValue = null;
 
@@ -119,7 +119,7 @@ class ApiClient {
 
       _gtkValue = response.headers.value('x-gtk-value');
       if (_gtkValue != null && _gtkValue!.isNotEmpty) {
-        print('[API] GTK (web proxy): ${_gtkValue!.substring(0, 10)}...');
+        debugPrint('[API] GTK (web proxy): ${_gtkValue!.substring(0, 10)}...');
         return;
       }
       throw const ServerException(message: 'Impossible d\'obtenir le cookie GTK via le proxy');
@@ -144,7 +144,7 @@ class ApiClient {
       for (final cookie in cookies) {
         if (cookie.name == 'GTK') {
           _gtkValue = cookie.value;
-          print('[API] GTK obtained from ${uri.path}: ${_gtkValue?.substring(0, 30)}...');
+          debugPrint('[API] GTK obtained from ${uri.path}: ${_gtkValue?.substring(0, 30)}...');
           return;
         }
       }
@@ -155,7 +155,7 @@ class ApiClient {
       for (final cookie in setCookie) {
         if (cookie.startsWith('GTK=')) {
           _gtkValue = cookie.split(';').first.substring(4);
-          print('[API] GTK from header: ${_gtkValue?.substring(0, 30)}...');
+          debugPrint('[API] GTK from header: ${_gtkValue?.substring(0, 30)}...');
           return;
         }
       }
@@ -198,7 +198,7 @@ class ApiClient {
       ];
     }
 
-    print('[API] Login attempt for: $username');
+    debugPrint('[API] Login attempt for: $username');
 
     final response = await post(
       ApiConstants.loginEndpoint,
@@ -220,7 +220,7 @@ class ApiClient {
 
   /// Obtient le QCM de vérification
   Future<Map<String, dynamic>> getQcm() async {
-    print('[API] Getting QCM...');
+    debugPrint('[API] Getting QCM...');
 
     final response = await post(
       '/v3/connexion/doubleauth.awp',
@@ -236,7 +236,7 @@ class ApiClient {
 
   /// Répond au QCM et retourne cn/cv si succès
   Future<Map<String, dynamic>> answerQcm(String answer) async {
-    print('[API] Answering QCM...');
+    debugPrint('[API] Answering QCM...');
 
     final response = await post(
       '/v3/connexion/doubleauth.awp',
@@ -257,7 +257,7 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
   }) async {
     try {
-      print('[API] POST $endpoint');
+      debugPrint('[API] POST $endpoint');
       final jsonData = jsonEncode(data ?? {});
 
       final response = await _dio.post(
@@ -269,10 +269,10 @@ class ApiClient {
         ),
       );
 
-      print('[API] Response status: ${response.statusCode}');
-      print('[API] X-Code: ${response.headers.value('x-code')}');
-      print('[API] Response data type: ${response.data?.runtimeType}');
-      print('[API] Response data: ${response.data}');
+      debugPrint('[API] Response status: ${response.statusCode}');
+      debugPrint('[API] X-Code: ${response.headers.value('x-code')}');
+      debugPrint('[API] Response data type: ${response.data?.runtimeType}');
+      debugPrint('[API] Response data: ${response.data}');
 
       // Handle both Map and String responses
       Map<String, dynamic> responseData;
@@ -282,7 +282,7 @@ class ApiClient {
         try {
           responseData = jsonDecode(response.data as String) as Map<String, dynamic>;
         } catch (e) {
-          print('[API] Failed to parse String response: $e');
+          debugPrint('[API] Failed to parse String response: $e');
           throw const ServerException(message: 'Réponse invalide du serveur');
         }
       } else {
@@ -299,7 +299,7 @@ class ApiClient {
       if (code != null) {
         // Codes d'erreur École Directe pour session/token expirés
         if (code == 520 || code == 525) {
-          print('[API] Token expiré (code: $code)');
+          debugPrint('[API] Token expiré (code: $code)');
           throw AuthException(
             message: responseData['message'] as String? ?? 'Session expirée',
             isTokenExpired: true,
@@ -309,7 +309,7 @@ class ApiClient {
 
       return responseData;
     } on DioException catch (e) {
-      print('[API] DioException: ${e.type} - ${e.message}');
+      debugPrint('[API] DioException: ${e.type} - ${e.message}');
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout ||
           e.type == DioExceptionType.connectionError) {
@@ -322,7 +322,7 @@ class ApiClient {
     } on AuthException {
       rethrow;
     } catch (e) {
-      print('[API] Exception: $e');
+      debugPrint('[API] Exception: $e');
       rethrow;
     }
   }
@@ -371,7 +371,7 @@ class ApiClient {
     final token = await _secureStorage.read(key: AppConstants.secureStorageToken);
     if (token != null && token.isNotEmpty) {
       _xToken = token;
-      print('[API] Token restauré depuis le stockage');
+      debugPrint('[API] Token restauré depuis le stockage');
     }
   }
 

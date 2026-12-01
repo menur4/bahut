@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -295,7 +296,7 @@ class GradesNotifier extends StateNotifier<GradesState> {
 
       // Extraire les notes
       final notesList = data['notes'] as List? ?? [];
-      print('[GRADES] Nombre total de notes reçues: ${notesList.length}');
+      debugPrint('[GRADES] Nombre total de notes reçues: ${notesList.length}');
 
       // Debug: lister toutes les matières uniques avec leurs détails
       final matieresParCode = <String, Set<String>>{};
@@ -309,11 +310,11 @@ class GradesNotifier extends StateNotifier<GradesState> {
             : '';
         matieresParCode.putIfAbsent(codeMatiere, () => {}).add('$libelleMatiere$sousMatiere');
       }
-      print('[GRADES] Matières par code:');
+      debugPrint('[GRADES] Matières par code:');
       for (final entry in matieresParCode.entries) {
-        print('  ${entry.key}: ${entry.value}');
+        debugPrint('  ${entry.key}: ${entry.value}');
       }
-      print('[GRADES] Nombre de matières uniques (par codeMatiere): ${matieresParCode.length}');
+      debugPrint('[GRADES] Nombre de matières uniques (par codeMatiere): ${matieresParCode.length}');
 
       final grades = notesList
           .map((e) => GradeModel.fromJson(e as Map<String, dynamic>))
@@ -332,7 +333,7 @@ class GradesNotifier extends StateNotifier<GradesState> {
           if (ensembleMatieres != null && ensembleMatieres.containsKey('disciplines')) {
             final disciplines = ensembleMatieres['disciplines'] as List?;
             if (disciplines != null) {
-              print('[GRADES] Disciplines trouvées dans périodes:');
+              debugPrint('[GRADES] Disciplines trouvées dans périodes:');
               for (final disc in disciplines) {
                 final d = disc as Map<String, dynamic>;
                 final codeMatiere = d['codeMatiere'] as String?;
@@ -358,7 +359,7 @@ class GradesNotifier extends StateNotifier<GradesState> {
                   classAvg = double.tryParse(moyenneClasse.replaceAll(',', '.'));
                 }
 
-                print('  $codeMatiere: $disciplineName (coef: $coef, prof: $teacher, moy: $classAvg)');
+                debugPrint('  $codeMatiere: $disciplineName (coef: $coef, prof: $teacher, moy: $classAvg)');
 
                 // Ne garder que les matières principales (coef > 0)
                 if (codeMatiere != null && disciplineName != null) {
@@ -372,7 +373,7 @@ class GradesNotifier extends StateNotifier<GradesState> {
                   }
                 }
               }
-              print('[GRADES] Correspondance subjectInfos: $subjectInfos');
+              debugPrint('[GRADES] Correspondance subjectInfos: $subjectInfos');
             }
           }
         }

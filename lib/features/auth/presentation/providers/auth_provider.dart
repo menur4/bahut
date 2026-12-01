@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -198,9 +199,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (childrenJson != null) {
         final List<dynamic> decoded = jsonDecode(childrenJson);
         children = decoded.map((e) => ChildModel.fromJson(e)).toList();
-        print('[AUTH] Chargement depuis cache: ${children.length} enfants');
+        debugPrint('[AUTH] Chargement depuis cache: ${children.length} enfants');
         for (final child in children) {
-          print('[AUTH] Cache - ${child.prenom}: photo=${child.photo != null ? "OUI (${child.photo!.length} chars)" : "NON"}');
+          debugPrint('[AUTH] Cache - ${child.prenom}: photo=${child.photo != null ? "OUI (${child.photo!.length} chars)" : "NON"}');
         }
       }
 
@@ -208,7 +209,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (token != null && token.isNotEmpty) {
         final apiClient = _ref.read(apiClientProvider);
         await apiClient.loadSavedToken();
-        print('[AUTH] Token restauré dans ApiClient');
+        debugPrint('[AUTH] Token restauré dans ApiClient');
       }
 
       // Charger les comptes sauvegardés
@@ -234,7 +235,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
     } catch (e) {
       // En cas d'erreur, marquer comme initialisé pour permettre la navigation
-      print('[AUTH] Erreur chargement état: $e');
+      debugPrint('[AUTH] Erreur chargement état: $e');
       state = state.copyWith(isInitializing: false);
     }
   }
@@ -248,7 +249,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     // Vérifier si c'est un login démo (Play Store)
     if (DemoCredentials.isDemo(username, password)) {
-      print('[AUTH] Mode démonstration activé');
+      debugPrint('[AUTH] Mode démonstration activé');
       await _handleDemoLogin();
       return;
     }
@@ -261,8 +262,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final cn = device?.cn;
       final cv = device?.cv;
 
-      print('[AUTH] Tentative de connexion pour: $username');
-      print('[AUTH] Device tokens présents: cn=${cn != null}, cv=${cv != null}');
+      debugPrint('[AUTH] Tentative de connexion pour: $username');
+      debugPrint('[AUTH] Device tokens présents: cn=${cn != null}, cv=${cv != null}');
 
       final response = await apiClient.login(
         username: username,
@@ -271,13 +272,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
         cv: cv,
       );
 
-      print('[AUTH] Réponse code: ${response['code']}');
+      debugPrint('[AUTH] Réponse code: ${response['code']}');
 
       final code = response['code'] as int;
 
       if (code == 250) {
         // MFA requis - stocker les credentials et récupérer le QCM
-        print('[AUTH] MFA requis (code 250)');
+        debugPrint('[AUTH] MFA requis (code 250)');
         _pendingUsername = username;
         _pendingPassword = password;
         await _fetchQcm();
@@ -286,27 +287,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       if (code != 200) {
         final message = response['message'] as String? ?? 'Erreur de connexion';
-        print('[AUTH] Erreur: $message');
+        debugPrint('[AUTH] Erreur: $message');
         throw AuthException(message: message);
       }
 
       // Authentification réussie
       await _handleSuccessfulLogin(response, username, password);
     } on AuthException catch (e) {
-      print('[AUTH] AuthException: ${e.message}');
+      debugPrint('[AUTH] AuthException: ${e.message}');
       state = state.copyWith(
         isLoading: silent ? state.isLoading : false,
         errorMessage: e.message,
       );
     } on NetworkException catch (e) {
-      print('[AUTH] NetworkException: $e');
+      debugPrint('[AUTH] NetworkException: $e');
       state = state.copyWith(
         isLoading: silent ? state.isLoading : false,
         errorMessage: 'Pas de connexion internet',
       );
     } catch (e, stackTrace) {
-      print('[AUTH] Exception inattendue: $e');
-      print('[AUTH] StackTrace: $stackTrace');
+      debugPrint('[AUTH] Exception inattendue: $e');
+      debugPrint('[AUTH] StackTrace: $stackTrace');
       state = state.copyWith(
         isLoading: silent ? state.isLoading : false,
         errorMessage: 'Une erreur est survenue: ${e.toString()}',
@@ -359,7 +360,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final bytes = base64Decode(encoded);
       return utf8.decode(bytes);
     } catch (e) {
-      print('[AUTH] Erreur décodage base64: $e');
+      debugPrint('[AUTH] Erreur décodage base64: $e');
       return encoded; // Retourner la chaîne originale en cas d'erreur
     }
   }
@@ -370,7 +371,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final apiClient = _ref.read(apiClientProvider);
       final response = await apiClient.getQcm();
 
-      print('[AUTH] QCM response: $response');
+      debugPrint('[AUTH] QCM response: $response');
 
       final code = response['code'] as int?;
       if (code != 200) {
@@ -389,8 +390,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final question = _decodeBase64(questionEncoded);
       final propositions = propositionsEncoded.map(_decodeBase64).toList();
 
-      print('[AUTH] QCM question décodée: $question');
-      print('[AUTH] QCM propositions décodées: $propositions');
+      debugPrint('[AUTH] QCM question décodée: $question');
+      debugPrint('[AUTH] QCM propositions décodées: $propositions');
 
       state = state.copyWith(
         isLoading: false,
@@ -401,7 +402,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         ),
       );
     } catch (e) {
-      print('[AUTH] Erreur QCM: $e');
+      debugPrint('[AUTH] Erreur QCM: $e');
       // Afficher la raison réelle (message École Directe) plutôt qu'un message générique
       final detail = switch (e) {
         AuthException(:final message) => message,
@@ -433,11 +434,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       // Encoder la réponse en base64
       final encodedAnswer = base64Encode(utf8.encode(answer));
-      print('[AUTH] Réponse QCM encodée: $encodedAnswer');
+      debugPrint('[AUTH] Réponse QCM encodée: $encodedAnswer');
 
       final response = await apiClient.answerQcm(encodedAnswer);
 
-      print('[AUTH] QCM answer response: $response');
+      debugPrint('[AUTH] QCM answer response: $response');
 
       final code = response['code'] as int?;
       if (code != 200) {
@@ -450,12 +451,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final cv = data?['cv'] as String?;
 
       if (cn != null && cv != null) {
-        print('[AUTH] Device tokens reçus, sauvegarde...');
+        debugPrint('[AUTH] Device tokens reçus, sauvegarde...');
         await TrustedDeviceStore.write(_secureStorage, _pendingUsername!, cn: cn, cv: cv);
       }
 
       // Refaire le login avec les nouveaux tokens
-      print('[AUTH] Retentative de login avec device tokens...');
+      debugPrint('[AUTH] Retentative de login avec device tokens...');
       final loginResponse = await apiClient.login(
         username: _pendingUsername!,
         password: _pendingPassword!,
@@ -472,13 +473,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
       _pendingUsername = null;
       _pendingPassword = null;
     } on AuthException catch (e) {
-      print('[AUTH] QCM AuthException: ${e.message}');
+      debugPrint('[AUTH] QCM AuthException: ${e.message}');
       state = state.copyWith(
         isLoading: false,
         errorMessage: e.message,
       );
     } catch (e) {
-      print('[AUTH] QCM Exception: $e');
+      debugPrint('[AUTH] QCM Exception: $e');
       state = state.copyWith(
         isLoading: false,
         errorMessage: 'Erreur lors de la vérification',
@@ -503,7 +504,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String username,
     String password,
   ) async {
-    print('[AUTH] Token présent: ${response['token']?.toString().isNotEmpty ?? false}');
+    debugPrint('[AUTH] Token présent: ${response['token']?.toString().isNotEmpty ?? false}');
 
     // Connexion réussie : réautoriser les reconnexions en arrière-plan
     final syncPrefs = await SharedPreferences.getInstance();
@@ -512,14 +513,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     // Extraire les comptes depuis la réponse brute
     final data = response['data'] as Map<String, dynamic>?;
     final accountsList = data?['accounts'] as List? ?? [];
-    print('[AUTH] Nombre de comptes: ${accountsList.length}');
+    debugPrint('[AUTH] Nombre de comptes: ${accountsList.length}');
 
     if (accountsList.isEmpty) {
       throw const AuthException(message: 'Aucun compte trouvé');
     }
 
     final accountJson = accountsList.first as Map<String, dynamic>;
-    print('[AUTH] User type: ${accountJson['typeCompte']}, id: ${accountJson['id']}');
+    debugPrint('[AUTH] User type: ${accountJson['typeCompte']}, id: ${accountJson['id']}');
 
     // Extraire les enfants - chercher dans eleves et profile.eleves
     List<ChildModel> children = [];
@@ -527,7 +528,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     // Essayer eleves directement
     final elevesJson = accountJson['eleves'] as List?;
     if (elevesJson != null && elevesJson.isNotEmpty) {
-      print('[AUTH] Enfants trouvés dans eleves: ${elevesJson.length}');
+      debugPrint('[AUTH] Enfants trouvés dans eleves: ${elevesJson.length}');
       children = elevesJson
           .map((e) => ChildModel.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -538,21 +539,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final profile = accountJson['profile'] as Map<String, dynamic>?;
       final profileEleves = profile?['eleves'] as List?;
       if (profileEleves != null && profileEleves.isNotEmpty) {
-        print('[AUTH] Enfants trouvés dans profile.eleves: ${profileEleves.length}');
+        debugPrint('[AUTH] Enfants trouvés dans profile.eleves: ${profileEleves.length}');
         for (final eleveJson in profileEleves) {
           final eleveMap = eleveJson as Map<String, dynamic>;
-          print('[AUTH] Données enfant brutes - clés: ${eleveMap.keys.toList()}');
+          debugPrint('[AUTH] Données enfant brutes - clés: ${eleveMap.keys.toList()}');
           final photoValue = eleveMap['photo']?.toString();
           final photoPreview = photoValue != null
               ? '${photoValue.substring(0, photoValue.length > 50 ? 50 : photoValue.length)}...'
               : 'null';
-          print('[AUTH] Photo présente: ${photoValue != null}, longueur: ${photoValue?.length ?? 0}, valeur: $photoPreview');
+          debugPrint('[AUTH] Photo présente: ${photoValue != null}, longueur: ${photoValue?.length ?? 0}, valeur: $photoPreview');
           try {
             final child = ChildModel.fromJson(eleveMap);
             children.add(child);
-            print('[AUTH] Enfant parsé: ${child.prenom} ${child.nom}, id: ${child.id}, photo: ${child.photo != null}');
+            debugPrint('[AUTH] Enfant parsé: ${child.prenom} ${child.nom}, id: ${child.id}, photo: ${child.photo != null}');
           } catch (e) {
-            print('[AUTH] Erreur parsing enfant: $e');
+            debugPrint('[AUTH] Erreur parsing enfant: $e');
             // Créer un ChildModel minimal manuellement
             final map = eleveJson as Map<String, dynamic>;
             children.add(ChildModel(
@@ -562,7 +563,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
               photo: map['photo']?.toString(),
               classe: map['classe']?['libelle']?.toString(),
             ));
-            print('[AUTH] Enfant créé manuellement: ${map['prenom']} ${map['nom']}, photo: ${map['photo'] != null}');
+            debugPrint('[AUTH] Enfant créé manuellement: ${map['prenom']} ${map['nom']}, photo: ${map['photo'] != null}');
           }
         }
       }
@@ -570,7 +571,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     // Si toujours aucun enfant : c'est un compte élève direct (l'utilisateur est lui-même l'élève)
     if (children.isEmpty) {
-      print('[AUTH] Aucun enfant trouvé - compte élève direct, création depuis données utilisateur');
+      debugPrint('[AUTH] Aucun enfant trouvé - compte élève direct, création depuis données utilisateur');
       final profile = accountJson['profile'] as Map<String, dynamic>?;
 
       // La classe peut être dans profile ou directement dans accountJson
@@ -595,21 +596,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
           classe: classe,
         ),
       ];
-      print('[AUTH] Élève créé: ${children.first.prenom} ${children.first.nom}, classe: $classe, photo: ${photo != null}');
+      debugPrint('[AUTH] Élève créé: ${children.first.prenom} ${children.first.nom}, classe: $classe, photo: ${photo != null}');
     }
 
-    print('[AUTH] Nombre d\'enfants final: ${children.length}');
+    debugPrint('[AUTH] Nombre d\'enfants final: ${children.length}');
     for (final child in children) {
-      print('[AUTH] Enfant: ${child.prenom} ${child.nom}, id: ${child.id}, photo: ${child.photo != null ? "OUI (${child.photo!.length} chars)" : "NON"}');
+      debugPrint('[AUTH] Enfant: ${child.prenom} ${child.nom}, id: ${child.id}, photo: ${child.photo != null ? "OUI (${child.photo!.length} chars)" : "NON"}');
     }
 
     // Parser le user model
     UserModel user;
     try {
       user = UserModel.fromJson(accountJson);
-      print('[AUTH] UserModel parsé avec succès');
+      debugPrint('[AUTH] UserModel parsé avec succès');
     } catch (e) {
-      print('[AUTH] Erreur parsing UserModel: $e');
+      debugPrint('[AUTH] Erreur parsing UserModel: $e');
       // Créer un UserModel minimal
       user = UserModel(
         id: accountJson['id'] as int,
@@ -617,10 +618,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
         prenom: accountJson['prenom']?.toString() ?? '',
         typeCompte: accountJson['typeCompte']?.toString() ?? '',
       );
-      print('[AUTH] UserModel créé manuellement');
+      debugPrint('[AUTH] UserModel créé manuellement');
     }
     final token = response['token'] as String? ?? '';
-    print('[AUTH] Token: ${token.isNotEmpty ? 'présent' : 'absent'}');
+    debugPrint('[AUTH] Token: ${token.isNotEmpty ? 'présent' : 'absent'}');
 
     // Sauvegarder les credentials
     await _secureStorage.write(
@@ -657,10 +658,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     // Si un seul enfant, le sélectionner automatiquement
     if (selectedChildId == null && children.length == 1) {
       selectedChildId = children.first.id;
-      print('[AUTH] Auto-sélection enfant unique: $selectedChildId');
+      debugPrint('[AUTH] Auto-sélection enfant unique: $selectedChildId');
     }
 
-    print('[AUTH] selectedChildId final: $selectedChildId');
+    debugPrint('[AUTH] selectedChildId final: $selectedChildId');
 
     // Enregistrer le username courant
     await _secureStorage.write(
