@@ -190,7 +190,14 @@ class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
 
     // Observer l'état de chargement post-authentification pour l'overlay global
     final authState = ref.watch(authStateProvider);
-    final isPostAuthLoading = authState.isPostAuthLoading;
+    // Pas de voile tant que le déverrouillage biométrique n'est pas validé :
+    // sinon il masquait l'écran biométrique et, si la fenêtre d'empreinte était
+    // annulée, l'app restait bloquée sur « Chargement de vos données… »
+    final waitingForBiometric =
+        authState.biometricEnabled && !authState.biometricVerified;
+    final isPostAuthLoading =
+        authState.isPostAuthLoading && !waitingForBiometric;
+    final overlayPalette = ref.watch(currentPaletteProvider);
 
     return PlatformProvider(
       settings: PlatformSettingsData(
@@ -222,55 +229,76 @@ class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
               // Utilise des couleurs codées en dur car on est hors du contexte de l'app
               if (isPostAuthLoading)
                 Positioned.fill(
-                  child: Container(
-                    color: themeMode == ThemeMode.dark
-                        ? const Color(0xFF1A1A1A)
-                        : Colors.white,
-                    child: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 80,
-                            height: 80,
-                            decoration: BoxDecoration(
-                              color: lightPalette.primary.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Icon(
-                              Icons.school_rounded,
-                              size: 44,
-                              color: lightPalette.primary,
-                            ),
-                          ),
-                          const SizedBox(height: 32),
-                          SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 3,
-                              color: lightPalette.primary,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          Text(
-                            'Chargement de vos données...',
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: themeMode == ThemeMode.dark
-                                  ? Colors.white70
-                                  : Colors.black54,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  child: _LoadingOverlay(palette: overlayPalette),
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Voile de chargement après connexion (hors du Theme de l'app : la police
+/// est donc précisée explicitement)
+class _LoadingOverlay extends StatelessWidget {
+  final AppColorPalette palette;
+
+  const _LoadingOverlay({required this.palette});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: palette.backgroundGradient,
+        ),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 84,
+              height: 84,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: palette.textPrimary.withValues(alpha: 0.10),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Image.asset('assets/IconeBahut-512.png', fit: BoxFit.cover),
+            ),
+            const SizedBox(height: 32),
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                strokeCap: StrokeCap.round,
+                color: palette.primary,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Chargement de vos données…',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Urbanist',
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: palette.textSecondary,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ],
         ),
       ),
     );

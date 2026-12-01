@@ -17,27 +17,37 @@ class LoadingScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = ref.watch(currentPaletteProvider);
-    final isDark = palette.isDark;
 
-    return Scaffold(
-      backgroundColor: palette.backgroundPrimary,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: palette.backgroundGradient,
+        ),
+      ),
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // Logo ou icône de l'app
             Container(
-              width: 80,
-              height: 80,
+              width: 84,
+              height: 84,
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: palette.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: palette.textPrimary.withValues(alpha: 0.10),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-              child: Icon(
-                Icons.school_rounded,
-                size: 44,
-                color: palette.primary,
-              ),
+              child: Image.asset('assets/IconeBahut-512.png', fit: BoxFit.cover),
             ),
             const SizedBox(height: 32),
 
@@ -61,9 +71,9 @@ class LoadingScreen extends ConsumerWidget {
               Text(
                 message!,
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 16,
                   color: palette.textSecondary,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -71,6 +81,7 @@ class LoadingScreen extends ConsumerWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }
