@@ -384,6 +384,9 @@ class GradesNotifier extends StateNotifier<GradesState> {
 
       // Identifier les nouvelles notes
       final prefs = await SharedPreferences.getInstance();
+      // La tâche d'arrière-plan met à jour les IDs vus depuis un autre isolate :
+      // sans reload, le cache mémoire est périmé et la note serait re-notifiée
+      await prefs.reload();
       final seenIdsJson = prefs.getString(AppConstants.prefSeenGradeIds);
       final seenIds = seenIdsJson != null
           ? Set<int>.from(jsonDecode(seenIdsJson) as List)

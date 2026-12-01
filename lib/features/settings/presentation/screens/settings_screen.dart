@@ -717,6 +717,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ], palette),
 
+              // Diagnostic de la tâche d'arrière-plan
+              if (syncState.isEnabled) ...[
+                const SizedBox(height: ChanelTheme.spacing2),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: ChanelTheme.spacing2),
+                  child: Text(
+                    'Arrière-plan : ${syncNotifier.lastBackgroundRunFormatted}',
+                    style: ChanelTypography.bodySmall.copyWith(
+                      color: palette.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+
               // Message d'erreur
               if (syncState.errorMessage != null || calendarState.errorMessage != null) ...[
                 const SizedBox(height: ChanelTheme.spacing2),

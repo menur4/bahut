@@ -18,6 +18,8 @@ class BackgroundSyncState {
   final DateTime? lastSyncTime;
   final bool isSyncing;
   final String? errorMessage;
+  final DateTime? lastBackgroundRun;
+  final String? lastBackgroundStatus;
 
   const BackgroundSyncState({
     this.isEnabled = false,
@@ -28,6 +30,8 @@ class BackgroundSyncState {
     this.lastSyncTime,
     this.isSyncing = false,
     this.errorMessage,
+    this.lastBackgroundRun,
+    this.lastBackgroundStatus,
   });
 
   BackgroundSyncState copyWith({
@@ -39,6 +43,8 @@ class BackgroundSyncState {
     DateTime? lastSyncTime,
     bool? isSyncing,
     String? errorMessage,
+    DateTime? lastBackgroundRun,
+    String? lastBackgroundStatus,
   }) {
     return BackgroundSyncState(
       isEnabled: isEnabled ?? this.isEnabled,
@@ -49,6 +55,8 @@ class BackgroundSyncState {
       lastSyncTime: lastSyncTime ?? this.lastSyncTime,
       isSyncing: isSyncing ?? this.isSyncing,
       errorMessage: errorMessage,
+      lastBackgroundRun: lastBackgroundRun ?? this.lastBackgroundRun,
+      lastBackgroundStatus: lastBackgroundStatus ?? this.lastBackgroundStatus,
     );
   }
 }
@@ -69,6 +77,8 @@ class BackgroundSyncNotifier extends StateNotifier<BackgroundSyncState> {
 
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
+    // La tâche d'arrière-plan écrit depuis un autre isolate : relire le disque
+    await prefs.reload();
 
     final isEnabled = prefs.getBool(AppConstants.prefBackgroundSyncEnabled) ?? false;
     final frequencyStr = prefs.getString(AppConstants.prefBackgroundSyncFrequency);
@@ -76,6 +86,8 @@ class BackgroundSyncNotifier extends StateNotifier<BackgroundSyncState> {
     final notifyNewGrades = prefs.getBool(AppConstants.prefGradesNotifyEnabled) ?? true;
     final syncCalendar = prefs.getBool(AppConstants.prefCalendarSyncEnabled) ?? false;
     final lastSyncStr = prefs.getString(AppConstants.prefLastSync);
+    final lastBgRunStr = prefs.getString(AppConstants.prefBackgroundSyncLastRun);
+    final lastBgStatus = prefs.getString(AppConstants.prefBackgroundSyncLastStatus);
 
     state = state.copyWith(
       isEnabled: isEnabled,
@@ -84,7 +96,19 @@ class BackgroundSyncNotifier extends StateNotifier<BackgroundSyncState> {
       notifyNewGrades: notifyNewGrades,
       syncCalendar: syncCalendar,
       lastSyncTime: lastSyncStr != null ? DateTime.tryParse(lastSyncStr) : null,
+      lastBackgroundRun: lastBgRunStr != null ? DateTime.tryParse(lastBgRunStr) : null,
+      lastBackgroundStatus: lastBgStatus,
     );
+
+    // Android : s'assurer que la tâche périodique est bien enregistrée
+    // (idempotent grâce à la politique `update`, applique aussi les nouvelles contraintes)
+    if (isEnabled && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await _syncService.schedulePeriodicSync(state.frequency);
+      } catch (e) {
+        debugPrint('[BACKGROUND_SYNC_PROVIDER] Reschedule error: $e');
+      }
+    }
 
     // Vérifier si une sync en arrière-plan est en attente
     await _checkPendingSync();
@@ -195,30 +219,23 @@ class BackgroundSyncNotifier extends StateNotifier<BackgroundSyncState> {
   }
 
   Future<void> _syncGrades() async {
-    final gradesNotifier = _ref.read(gradesStateProvider.notifier);
-    final gradesBefore = _ref.read(gradesStateProvider).grades;
-    final beforeIds = gradesBefore.map((g) => g.id).toSet();
+    // fetchGrades() compare déjà avec les IDs vus et envoie la notification
+    await _ref.read(gradesStateProvider.notifier).fetchGrades();
+  }
 
-    // Récupérer les nouvelles notes
-    await gradesNotifier.fetchGrades();
+  /// Formate la dernière exécution de la tâche d'arrière-plan
+  String get lastBackgroundRunFormatted {
+    final run = state.lastBackgroundRun;
+    if (run == null) return 'Jamais exécutée';
+    return '${_formatAgo(run)} — ${state.lastBackgroundStatus ?? ''}';
+  }
 
-    final gradesAfter = _ref.read(gradesStateProvider).grades;
-
-    // Détecter les nouvelles notes
-    final newGrades = gradesAfter.where((g) => !beforeIds.contains(g.id)).toList();
-
-    if (newGrades.isNotEmpty && state.notifyNewGrades) {
-      debugPrint('[BACKGROUND_SYNC_PROVIDER] ${newGrades.length} new grades detected');
-
-      // Envoyer une notification
-      final notificationService = _ref.read(notificationServiceProvider);
-      final firstSubject = newGrades.first.libelleMatiere;
-
-      await notificationService.showNewGradesNotification(
-        count: newGrades.length,
-        subjectName: newGrades.length == 1 ? firstSubject : null,
-      );
-    }
+  String _formatAgo(DateTime time) {
+    final diff = DateTime.now().difference(time);
+    if (diff.inMinutes < 1) return 'À l\'instant';
+    if (diff.inMinutes < 60) return 'Il y a ${diff.inMinutes} min';
+    if (diff.inHours < 24) return 'Il y a ${diff.inHours} h';
+    return 'Il y a ${diff.inDays} jour${diff.inDays > 1 ? 's' : ''}';
   }
 
   /// Formate l'heure de dernière synchronisation

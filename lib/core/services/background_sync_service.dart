@@ -9,6 +9,9 @@ import 'package:workmanager/workmanager.dart';
 
 import '../constants/api_constants.dart';
 import '../constants/app_constants.dart';
+import '../demo/demo_data.dart';
+import '../errors/exceptions.dart';
+import '../network/api_client.dart';
 
 /// Fréquence de synchronisation en arrière-plan
 enum SyncFrequency {
@@ -45,8 +48,11 @@ void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     debugPrint('[BACKGROUND_SYNC] Task started: $task');
 
+    final prefs = await SharedPreferences.getInstance();
+    // L'isolate d'arrière-plan peut avoir un cache périmé : relire le disque
+    await prefs.reload();
+
     try {
-      final prefs = await SharedPreferences.getInstance();
       final isEnabled =
           prefs.getBool(AppConstants.prefBackgroundSyncEnabled) ?? false;
 
@@ -59,175 +65,219 @@ void callbackDispatcher() {
           prefs.getBool(AppConstants.prefGradesSyncEnabled) ?? true;
 
       if (gradesSyncEnabled) {
-        await _checkNewGradesInBackground(prefs);
+        final status = await _checkNewGradesInBackground(prefs);
+        await _recordBackgroundStatus(prefs, status);
       }
 
       return true;
+    } on NetworkException catch (e) {
+      debugPrint('[BACKGROUND_SYNC] Network error: $e');
+      await _recordBackgroundStatus(prefs, 'Erreur réseau');
+      // false → WorkManager réessaiera avec backoff
+      return false;
     } catch (e) {
       debugPrint('[BACKGROUND_SYNC] Error: $e');
+      await _recordBackgroundStatus(prefs, 'Erreur : $e');
       return false;
     }
   });
 }
 
-/// Vérifie les nouvelles notes directement depuis la tâche en arrière-plan
-Future<void> _checkNewGradesInBackground(SharedPreferences prefs) async {
+/// Enregistre le résultat de la dernière exécution (diagnostic dans les réglages)
+Future<void> _recordBackgroundStatus(
+  SharedPreferences prefs,
+  String status,
+) async {
+  debugPrint('[BACKGROUND_SYNC] Status: $status');
+  await prefs.setString(
+    AppConstants.prefBackgroundSyncLastRun,
+    DateTime.now().toIso8601String(),
+  );
+  await prefs.setString(AppConstants.prefBackgroundSyncLastStatus, status);
+}
+
+/// Récupère les notes ; lève [AuthException] (isTokenExpired) si la session a expiré
+Future<Map<String, dynamic>> _fetchGradesInBackground(
+  ApiClient api,
+  int childId,
+) {
+  return api.post(
+    ApiConstants.gradesEndpoint(childId),
+    queryParameters: {
+      'verbe': 'get',
+      'v': ApiConstants.apiVersionNumber,
+    },
+  );
+}
+
+/// Refait un login complet (GTK + identifiants + cn/cv) depuis l'arrière-plan.
+/// Retourne null en cas de succès, sinon un message décrivant l'échec.
+Future<String?> _reloginInBackground(
+  ApiClient api,
+  FlutterSecureStorage secureStorage,
+  String username,
+  String password,
+) async {
+  final cn = await secureStorage.read(key: AppConstants.secureStorageDeviceCn);
+  final cv = await secureStorage.read(key: AppConstants.secureStorageDeviceCv);
+
+  debugPrint('[BACKGROUND_SYNC] Re-login (cn/cv: ${cn != null && cv != null})');
+
+  // Ne pas envoyer l'ancien token expiré pendant le login
+  api.setToken('');
+
+  final response = await api.login(
+    username: username,
+    password: password,
+    cn: cn,
+    cv: cv,
+  );
+
+  final code = response['code'] as int?;
+  if (code == 250) {
+    // Les jetons cn/cv ne suffisent plus : le QCM doit être fait dans l'app
+    return 'Double authentification requise — ouvrez l\'app';
+  }
+  if (code != 200) {
+    return 'Reconnexion refusée (code $code)';
+  }
+
+  final token = response['token'] as String? ?? '';
+  if (token.isNotEmpty) {
+    api.setToken(token);
+    await secureStorage.write(
+      key: AppConstants.secureStorageToken,
+      value: token,
+    );
+  }
+
+  debugPrint('[BACKGROUND_SYNC] Re-login OK');
+  return null;
+}
+
+/// Vérifie les nouvelles notes directement depuis la tâche en arrière-plan.
+/// Retourne un message de statut lisible (diagnostic).
+Future<String> _checkNewGradesInBackground(SharedPreferences prefs) async {
   const secureStorage = FlutterSecureStorage();
 
-  // Récupérer le token et l'ID de l'enfant depuis le stockage sécurisé
-  final token =
-      await secureStorage.read(key: AppConstants.secureStorageToken);
   final childIdStr =
       await secureStorage.read(key: AppConstants.secureStorageSelectedChild);
-
-  if (token == null || token.isEmpty) {
-    debugPrint('[BACKGROUND_SYNC] No token, skipping');
-    return;
-  }
-
-  if (childIdStr == null || childIdStr.isEmpty) {
-    debugPrint('[BACKGROUND_SYNC] No child ID, skipping');
-    return;
-  }
-
-  final childId = int.tryParse(childIdStr);
+  final childId = int.tryParse(childIdStr ?? '');
   if (childId == null) {
-    debugPrint('[BACKGROUND_SYNC] Invalid child ID: $childIdStr');
-    return;
+    return 'Aucun élève sélectionné';
   }
+
+  final credentialsJson =
+      await secureStorage.read(key: AppConstants.secureStorageCredentials);
+  if (credentialsJson == null) {
+    return 'Aucun identifiant enregistré';
+  }
+  final credentials = jsonDecode(credentialsJson) as Map<String, dynamic>;
+  final username = credentials['username'] as String? ?? '';
+  final password = credentials['password'] as String? ?? '';
+
+  if (DemoCredentials.isDemo(username, password)) {
+    return 'Mode démo : pas de synchronisation';
+  }
+
+  // Client API autonome (pas de Riverpod dans cet isolate)
+  final api = ApiClient();
+  await api.loadSavedToken();
 
   debugPrint('[BACKGROUND_SYNC] Fetching grades for child $childId');
 
-  // Appel API direct sans passer par ApiClient (pas de Riverpod en background)
-  final httpClient = HttpClient();
+  Map<String, dynamic> responseData;
   try {
-    final uri = Uri.parse(
-        '${ApiConstants.baseUrl}${ApiConstants.gradesEndpoint(childId)}?verbe=get&v=${ApiConstants.apiVersionNumber}');
+    responseData = await _fetchGradesInBackground(api, childId);
+  } on AuthException catch (e) {
+    if (!e.isTokenExpired) rethrow;
+    debugPrint('[BACKGROUND_SYNC] Token expired, re-login...');
+    final failure =
+        await _reloginInBackground(api, secureStorage, username, password);
+    if (failure != null) return failure;
+    responseData = await _fetchGradesInBackground(api, childId);
+  }
 
-    final request = await httpClient.postUrl(uri);
-    request.headers.set('User-Agent', ApiConstants.userAgent);
-    request.headers.set('Accept', 'application/json, text/plain, */*');
-    request.headers.set('Origin', 'https://www.ecoledirecte.com');
-    request.headers.set('Referer', 'https://www.ecoledirecte.com/');
-    request.headers.set('X-Token', token);
-    request.headers
-        .set('Content-Type', 'application/x-www-form-urlencoded');
+  final code = responseData['code'] as int?;
+  if (code != 200) {
+    return 'Réponse API inattendue (code $code)';
+  }
 
-    final body = 'data=${jsonEncode({})}';
-    request.write(body);
+  // Parser les notes
+  final data = responseData['data'] as Map<String, dynamic>?;
+  if (data == null) return 'Réponse API sans données';
 
-    final response = await request.close();
-    final responseBody = await response.transform(utf8.decoder).join();
+  final notesList = data['notes'] as List? ?? [];
+  final currentIds = <int>{};
+  for (final note in notesList) {
+    final id = (note as Map<String, dynamic>)['id'] as int?;
+    if (id != null) currentIds.add(id);
+  }
 
-    debugPrint('[BACKGROUND_SYNC] API response status: ${response.statusCode}');
+  // Comparer avec les IDs déjà vus
+  final seenIdsJson = prefs.getString(AppConstants.prefSeenGradeIds);
+  final seenIds = seenIdsJson != null
+      ? Set<int>.from((jsonDecode(seenIdsJson) as List).map((e) => e as int))
+      : <int>{};
 
-    if (response.statusCode != 200) {
-      debugPrint('[BACKGROUND_SYNC] API error: ${response.statusCode}');
-      return;
-    }
-
-    final responseData = jsonDecode(responseBody) as Map<String, dynamic>;
-    final code = responseData['code'] as int?;
-
-    if (code != 200) {
-      debugPrint('[BACKGROUND_SYNC] API returned code: $code');
-      // Token expiré, on ne peut rien faire en background
-      return;
-    }
-
-    // Sauvegarder le nouveau token si présent
-    final newToken = response.headers.value('x-token');
-    if (newToken != null && newToken.isNotEmpty) {
-      await secureStorage.write(
-          key: AppConstants.secureStorageToken, value: newToken);
-      debugPrint('[BACKGROUND_SYNC] Token updated');
-    }
-
-    // Parser les notes
-    final data = responseData['data'] as Map<String, dynamic>?;
-    if (data == null) return;
-
-    final notesList = data['notes'] as List? ?? [];
-    final currentIds = <int>{};
-    final gradesBySubject = <String, List<String>>{};
-
-    for (final note in notesList) {
-      final noteMap = note as Map<String, dynamic>;
-      final id = noteMap['id'] as int?;
-      if (id != null) {
-        currentIds.add(id);
-      }
-    }
-
-    debugPrint(
-        '[BACKGROUND_SYNC] Fetched ${currentIds.length} grades');
-
-    // Comparer avec les IDs déjà vus
-    final seenIdsJson = prefs.getString(AppConstants.prefSeenGradeIds);
-    final seenIds = seenIdsJson != null
-        ? Set<int>.from(
-            (jsonDecode(seenIdsJson) as List).map((e) => e as int))
-        : <int>{};
-
-    final newIds = currentIds.difference(seenIds);
-
-    debugPrint(
-        '[BACKGROUND_SYNC] Seen: ${seenIds.length}, New: ${newIds.length}');
-
-    if (newIds.isEmpty) {
-      // Mettre à jour les IDs vus même s'il n'y a pas de nouvelles notes
-      await prefs.setString(
-        AppConstants.prefSeenGradeIds,
-        jsonEncode(currentIds.toList()),
-      );
-      return;
-    }
-
-    // Collecter les détails des nouvelles notes
-    for (final note in notesList) {
-      final noteMap = note as Map<String, dynamic>;
-      final id = noteMap['id'] as int?;
-      if (id != null && newIds.contains(id)) {
-        final subject = noteMap['libelleMatiere'] as String? ?? '';
-        final valeur = noteMap['valeur'] as String? ?? '';
-        final noteSur = noteMap['noteSur'] as String? ?? '20';
-        gradesBySubject
-            .putIfAbsent(subject, () => [])
-            .add('$valeur/$noteSur');
-      }
-    }
-
-    // Vérifier si les notifications sont activées
-    final notifyEnabled =
-        prefs.getBool(AppConstants.prefGradesNotifyEnabled) ?? true;
-    final notificationsEnabled =
-        prefs.getBool(AppConstants.prefNotificationsEnabled) ?? false;
-
-    if (!notifyEnabled || !notificationsEnabled) {
-      debugPrint(
-          '[BACKGROUND_SYNC] Notifications disabled, skipping notification');
-      // Intentionnellement ignoré → on marque quand même comme vues
-      await prefs.setString(
-        AppConstants.prefSeenGradeIds,
-        jsonEncode(currentIds.toList()),
-      );
-      return;
-    }
-
-    // Envoyer la notification
-    await _showBackgroundNotification(newIds.length, gradesBySubject);
-
-    // Marquer comme vues UNIQUEMENT après succès de la notification
+  // Premier passage (aucun historique) : ne pas notifier toutes les notes
+  if (seenIds.isEmpty) {
     await prefs.setString(
       AppConstants.prefSeenGradeIds,
       jsonEncode(currentIds.toList()),
     );
-
-    debugPrint(
-        '[BACKGROUND_SYNC] Notification sent for ${newIds.length} new grades');
-  } finally {
-    httpClient.close();
+    return 'OK — ${currentIds.length} notes indexées';
   }
+
+  final newIds = currentIds.difference(seenIds);
+  debugPrint(
+      '[BACKGROUND_SYNC] Seen: ${seenIds.length}, New: ${newIds.length}');
+
+  if (newIds.isEmpty) {
+    await prefs.setString(
+      AppConstants.prefSeenGradeIds,
+      jsonEncode(currentIds.toList()),
+    );
+    return 'OK — aucune nouvelle note';
+  }
+
+  // Collecter les détails des nouvelles notes
+  final gradesBySubject = <String, List<String>>{};
+  for (final note in notesList) {
+    final noteMap = note as Map<String, dynamic>;
+    final id = noteMap['id'] as int?;
+    if (id != null && newIds.contains(id)) {
+      final subject = noteMap['libelleMatiere'] as String? ?? '';
+      final valeur = noteMap['valeur'] as String? ?? '';
+      final noteSur = noteMap['noteSur'] as String? ?? '20';
+      gradesBySubject.putIfAbsent(subject, () => []).add('$valeur/$noteSur');
+    }
+  }
+
+  // Vérifier si les notifications sont activées
+  final notifyEnabled =
+      prefs.getBool(AppConstants.prefGradesNotifyEnabled) ?? true;
+  final notificationsEnabled =
+      prefs.getBool(AppConstants.prefNotificationsEnabled) ?? false;
+
+  if (!notifyEnabled || !notificationsEnabled) {
+    // Intentionnellement ignoré → on marque quand même comme vues
+    await prefs.setString(
+      AppConstants.prefSeenGradeIds,
+      jsonEncode(currentIds.toList()),
+    );
+    return 'OK — ${newIds.length} nouvelle(s) note(s), notifications désactivées';
+  }
+
+  await _showBackgroundNotification(newIds.length, gradesBySubject);
+
+  // Marquer comme vues UNIQUEMENT après succès de la notification
+  await prefs.setString(
+    AppConstants.prefSeenGradeIds,
+    jsonEncode(currentIds.toList()),
+  );
+
+  return 'OK — ${newIds.length} nouvelle(s) note(s) notifiée(s)';
 }
 
 /// Affiche une notification depuis la tâche en arrière-plan
@@ -346,10 +396,9 @@ class BackgroundSyncService {
   Future<void> schedulePeriodicSync(SyncFrequency frequency) async {
     await initialize();
 
-    // Annuler les tâches existantes
-    await cancelSync();
-
-    // Planifier la nouvelle tâche
+    // Planifier (ou mettre à jour) la tâche périodique.
+    // `update` conserve le minuteur en cours au lieu de le réinitialiser,
+    // ce qui permet d'appeler cette méthode à chaque lancement sans effet de bord.
     await Workmanager().registerPeriodicTask(
       backgroundSyncTaskName,
       backgroundSyncTaskName,
@@ -357,9 +406,10 @@ class BackgroundSyncService {
       tag: backgroundSyncTaskTag,
       constraints: Constraints(
         networkType: NetworkType.connected,
-        requiresBatteryNotLow: true,
       ),
-      existingWorkPolicy: ExistingPeriodicWorkPolicy.replace,
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+      backoffPolicy: BackoffPolicy.exponential,
+      backoffPolicyDelay: const Duration(minutes: 5),
     );
 
     debugPrint(

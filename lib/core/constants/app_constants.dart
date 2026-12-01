@@ -35,6 +35,8 @@ class AppConstants {
   static const String prefBackgroundSyncEnabled = 'background_sync_enabled';
   static const String prefBackgroundSyncFrequency = 'background_sync_frequency';
   static const String prefPendingBackgroundSync = 'pending_background_sync';
+  static const String prefBackgroundSyncLastRun = 'background_sync_last_run';
+  static const String prefBackgroundSyncLastStatus = 'background_sync_last_status';
 
   /// Clés pour la synchronisation des notes
   static const String prefGradesSyncEnabled = 'grades_sync_enabled';
