@@ -1,13 +1,18 @@
 # Changelog — Bahut
 
-## [1.5.0] — 2026-04-27
+## [1.5.0] — 2026-12-01
 
 ### Nouveautés
 - ✨ Navigation entre trimestres en swipant la carte de moyenne sur le dashboard
 - ✨ Bannière informative quand aucune note n'est disponible pour la période active
 - ✨ Bouton "Recalculer les badges" sur la page badges (appui long = diagnostic streak)
+- ✨ Écran « Nouvelles notes » : les notes dans l'ordre où elles arrivent dans l'app, groupées par jour, avec indicateur « nouveau » depuis la dernière visite (accès via « Tout voir » sur le dashboard)
+- ✨ Un tap sur une notification de note ouvre directement l'écran « Nouvelles notes »
 
 ### Corrections
+- 🐛 Notifications de nouvelles notes en arrière-plan (Android) : reconnexion automatique quand la session École Directe a expiré
+- 🐛 Plus de notification en double pour une même note
+- 🐛 Diagnostic de la dernière vérification en arrière-plan dans les réglages
 - 🐛 Tri des dernières notes par date de saisie + id (plus fiable que la date d'examen)
 - 🐛 Indicateurs visuels (points animés + flèches) pour le swipe de trimestres
 
