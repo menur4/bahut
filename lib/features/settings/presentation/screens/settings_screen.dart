@@ -557,6 +557,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
               const SizedBox(height: ChanelTheme.spacing3),
 
+              // Section Messagerie
+              _buildSettingsCard([
+                _SettingsTile(
+                  icon: Icons.mail_outline_rounded,
+                  title: 'Nouveaux messages',
+                  subtitle: 'Être notifié des messages de l\'établissement',
+                  palette: palette,
+                  trailing: PlatformSwitch(
+                    value: syncState.notifyNewMessages,
+                    onChanged: (value) => syncNotifier.setNotifyNewMessages(value),
+                    material: (_, __) => MaterialSwitchData(
+                      activeColor: palette.primary,
+                    ),
+                  ),
+                ),
+              ], palette),
+
+              const SizedBox(height: ChanelTheme.spacing3),
+
               // Section Calendrier
               _buildSettingsCard([
                 _SettingsTile(

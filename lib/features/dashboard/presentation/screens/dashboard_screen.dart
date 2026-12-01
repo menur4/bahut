@@ -14,6 +14,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/providers/child_photo_provider.dart';
 import '../../../grades/data/models/grade_model.dart';
 import '../../../grades/presentation/providers/grades_provider.dart';
+import '../../../messages/presentation/providers/messages_provider.dart';
 import '../../../new_grades/presentation/providers/new_grades_provider.dart';
 import '../../domain/average_evolution.dart';
 import '../widgets/average_trend_card.dart';
@@ -65,6 +66,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   /// Rafraîchit les données en arrière-plan sans bloquer l'UI
   Future<void> _refreshInBackground() async {
+    // Messagerie (non-lus de l'enveloppe), sans bloquer le reste
+    ref.read(messagesProvider.notifier).refresh();
     try {
       await Future.wait<void>([
         ref.read(gradesStateProvider.notifier).fetchGrades(),
@@ -79,6 +82,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Future<void> _loadData() async {
     if (_isRefreshing) return;
+    ref.read(messagesProvider.notifier).refresh();
     setState(() => _isRefreshing = true);
 
     try {

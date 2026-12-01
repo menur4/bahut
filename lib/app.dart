@@ -110,6 +110,7 @@ class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
 
     final String? route = switch (payload) {
       'grades' || 'good_grade' || 'average_drop' => '/new-grades',
+      'messages' => '/messages',
       _ when payload.startsWith('homework') || payload.startsWith('test') => '/homework',
       _ => null,
     };

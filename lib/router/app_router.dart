@@ -11,13 +11,13 @@ import '../features/grades/presentation/screens/grades_hub_screen.dart';
 import '../features/averages/presentation/screens/averages_screen.dart';
 import '../features/auth/presentation/screens/profile_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
-import '../features/schedule/presentation/screens/schedule_screen.dart';
-import '../features/homework/presentation/screens/homework_screen.dart';
+import '../features/agenda/presentation/screens/agenda_screen.dart';
 import '../features/vie_scolaire/presentation/screens/vie_scolaire_screen.dart';
 import '../features/statistics/presentation/screens/statistics_screen.dart';
 import '../features/simulation/presentation/screens/simulation_screen.dart';
 import '../features/gamification/presentation/screens/badges_screen.dart';
 import '../features/new_grades/presentation/screens/new_grades_screen.dart';
+import '../features/messages/presentation/screens/messages_screen.dart';
 import '../features/auth/presentation/providers/auth_provider.dart';
 import '../shared/widgets/main_scaffold.dart';
 import '../shared/widgets/loading_screen.dart';
@@ -173,16 +173,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               child: GradesHubScreen(),
             ),
           ),
+          // Agenda : /schedule ouvre « Cours », /homework ouvre « Devoirs »
           GoRoute(
             path: '/schedule',
             pageBuilder: (context, state) => const NoTransitionPage(
-              child: ScheduleScreen(),
+              child: AgendaScreen(initialTab: 0),
             ),
           ),
           GoRoute(
             path: '/homework',
             pageBuilder: (context, state) => const NoTransitionPage(
-              child: HomeworkScreen(),
+              child: AgendaScreen(initialTab: 1),
             ),
           ),
           GoRoute(
@@ -228,6 +229,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/messages',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: MessagesScreen(),
+            ),
+          ),
+          GoRoute(
             path: '/new-grades',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: NewGradesScreen(),
@@ -258,4 +265,5 @@ class AppRoutes {
   static const String simulation = '/simulation';
   static const String badges = '/badges';
   static const String newGrades = '/new-grades';
+  static const String messages = '/messages';
 }

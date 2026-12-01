@@ -9,11 +9,15 @@ class FloatingNavItem {
   final String label;
   final String tooltip;
 
+  /// Pastille corail (ex. messages non lus)
+  final bool showDot;
+
   const FloatingNavItem({
     required this.icon,
     required this.activeIcon,
     required this.label,
     required this.tooltip,
+    this.showDot = false,
   });
 }
 
@@ -97,7 +101,7 @@ class _NavButton extends StatelessWidget {
     final fg = selected ? palette.textInverse : palette.textSecondary;
 
     return Expanded(
-      flex: selected ? 6 : 3,
+      flex: selected ? 7 : 3,
       child: Semantics(
         button: true,
         selected: selected,
@@ -112,7 +116,7 @@ class _NavButton extends StatelessWidget {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
               curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
                 color: selected ? palette.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(29),
@@ -120,10 +124,32 @@ class _NavButton extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    selected ? item.activeIcon : item.icon,
-                    size: 26,
-                    color: fg,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(
+                        selected ? item.activeIcon : item.icon,
+                        size: 26,
+                        color: fg,
+                      ),
+                      if (item.showDot)
+                        Positioned(
+                          top: -1,
+                          right: -2,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: palette.secondary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: selected ? palette.primary : palette.backgroundCard,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   if (selected) ...[
                     const SizedBox(width: 8),
@@ -134,7 +160,7 @@ class _NavButton extends StatelessWidget {
                         overflow: TextOverflow.fade,
                         softWrap: false,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: fg,
                         ),

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/background_sync_service.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../messages/data/messages_local_store.dart';
 import '../../../grades/presentation/providers/grades_provider.dart';
 import '../../../calendar_sync/presentation/providers/calendar_sync_provider.dart' show calendarSyncStateProvider;
 
@@ -14,6 +15,7 @@ class BackgroundSyncState {
   final SyncFrequency frequency;
   final bool syncGrades;
   final bool notifyNewGrades;
+  final bool notifyNewMessages;
   final bool syncCalendar;
   final DateTime? lastSyncTime;
   final bool isSyncing;
@@ -26,6 +28,7 @@ class BackgroundSyncState {
     this.frequency = SyncFrequency.hourly,
     this.syncGrades = true,
     this.notifyNewGrades = true,
+    this.notifyNewMessages = true,
     this.syncCalendar = false,
     this.lastSyncTime,
     this.isSyncing = false,
@@ -39,6 +42,7 @@ class BackgroundSyncState {
     SyncFrequency? frequency,
     bool? syncGrades,
     bool? notifyNewGrades,
+    bool? notifyNewMessages,
     bool? syncCalendar,
     DateTime? lastSyncTime,
     bool? isSyncing,
@@ -51,6 +55,7 @@ class BackgroundSyncState {
       frequency: frequency ?? this.frequency,
       syncGrades: syncGrades ?? this.syncGrades,
       notifyNewGrades: notifyNewGrades ?? this.notifyNewGrades,
+      notifyNewMessages: notifyNewMessages ?? this.notifyNewMessages,
       syncCalendar: syncCalendar ?? this.syncCalendar,
       lastSyncTime: lastSyncTime ?? this.lastSyncTime,
       isSyncing: isSyncing ?? this.isSyncing,
@@ -84,6 +89,7 @@ class BackgroundSyncNotifier extends StateNotifier<BackgroundSyncState> {
     final frequencyStr = prefs.getString(AppConstants.prefBackgroundSyncFrequency);
     final syncGrades = prefs.getBool(AppConstants.prefGradesSyncEnabled) ?? true;
     final notifyNewGrades = prefs.getBool(AppConstants.prefGradesNotifyEnabled) ?? true;
+    final notifyNewMessages = prefs.getBool(MessagesLocalStore.notifyEnabledKey) ?? true;
     final syncCalendar = prefs.getBool(AppConstants.prefCalendarSyncEnabled) ?? false;
     final lastSyncStr = prefs.getString(AppConstants.prefLastSync);
     final lastBgRunStr = prefs.getString(AppConstants.prefBackgroundSyncLastRun);
@@ -94,6 +100,7 @@ class BackgroundSyncNotifier extends StateNotifier<BackgroundSyncState> {
       frequency: SyncFrequency.fromString(frequencyStr),
       syncGrades: syncGrades,
       notifyNewGrades: notifyNewGrades,
+      notifyNewMessages: notifyNewMessages,
       syncCalendar: syncCalendar,
       lastSyncTime: lastSyncStr != null ? DateTime.tryParse(lastSyncStr) : null,
       lastBackgroundRun: lastBgRunStr != null ? DateTime.tryParse(lastBgRunStr) : null,
@@ -128,6 +135,7 @@ class BackgroundSyncNotifier extends StateNotifier<BackgroundSyncState> {
     await prefs.setString(AppConstants.prefBackgroundSyncFrequency, state.frequency.name);
     await prefs.setBool(AppConstants.prefGradesSyncEnabled, state.syncGrades);
     await prefs.setBool(AppConstants.prefGradesNotifyEnabled, state.notifyNewGrades);
+    await prefs.setBool(MessagesLocalStore.notifyEnabledKey, state.notifyNewMessages);
     await prefs.setBool(AppConstants.prefCalendarSyncEnabled, state.syncCalendar);
   }
 
@@ -166,6 +174,18 @@ class BackgroundSyncNotifier extends StateNotifier<BackgroundSyncState> {
 
     if (enabled) {
       // Demander les permissions de notification et activer le flag global
+      final notificationService = _ref.read(notificationServiceProvider);
+      await notificationService.initialize();
+      await notificationService.requestPermissions();
+      await notificationService.setNotificationsEnabled(true);
+    }
+  }
+
+  /// Active ou désactive les notifications de nouveaux messages
+  Future<void> setNotifyNewMessages(bool enabled) async {
+    state = state.copyWith(notifyNewMessages: enabled);
+    await _savePreferences();
+    if (enabled) {
       final notificationService = _ref.read(notificationServiceProvider);
       await notificationService.initialize();
       await notificationService.requestPermissions();

@@ -30,7 +30,10 @@ void _showDetail(BuildContext context, HomeworkModel homework, AppColorPalette p
 
 /// Écran des devoirs / cahier de texte
 class HomeworkScreen extends ConsumerStatefulWidget {
-  const HomeworkScreen({super.key});
+  /// Intégré à l'Agenda : sans grand titre (porté par l'Agenda)
+  final bool embedded;
+
+  const HomeworkScreen({super.key, this.embedded = false});
 
   @override
   ConsumerState<HomeworkScreen> createState() => _HomeworkScreenState();
@@ -62,11 +65,12 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
+        top: !widget.embedded,
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
+            if (widget.embedded) const SizedBox(height: 4) else Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
               child: Text(
                 'Devoirs',

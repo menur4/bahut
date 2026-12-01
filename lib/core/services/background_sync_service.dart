@@ -16,6 +16,8 @@ import '../utils/logging.dart';
 import 'grade_arrival_store.dart';
 import 'seen_grades_store.dart';
 import 'trusted_device_store.dart';
+import '../../features/messages/data/messages_local_store.dart';
+import '../../features/messages/data/messages_repository.dart';
 
 /// Fréquence de synchronisation en arrière-plan
 enum SyncFrequency {
@@ -70,9 +72,15 @@ void callbackDispatcher() {
       final gradesSyncEnabled =
           prefs.getBool(AppConstants.prefGradesSyncEnabled) ?? true;
 
+      final statuses = <String>[];
       if (gradesSyncEnabled) {
-        final status = await _checkNewGradesInBackground(prefs);
-        await _recordBackgroundStatus(prefs, status);
+        statuses.add(await _checkNewGradesInBackground(prefs));
+      }
+      // Après les notes : le jeton a pu être renouvelé par la reconnexion
+      final messagesStatus = await _checkNewMessagesInBackground(prefs);
+      if (messagesStatus != null) statuses.add(messagesStatus);
+      if (statuses.isNotEmpty) {
+        await _recordBackgroundStatus(prefs, statuses.join(' · '));
       }
 
       return true;
@@ -301,6 +309,103 @@ Future<String> _checkNewGradesInBackground(SharedPreferences prefs) async {
   await SeenGradesStore.write(prefs, childId, currentIds);
 
   return 'OK — ${newIds.length} nouvelle(s) note(s) notifiée(s)';
+}
+
+/// Vérifie les nouveaux messages (boîtes enregistrées par l'app).
+/// Ne marque rien comme lu : seule la liste est consultée.
+/// Retourne un statut, ou null si la fonction est désactivée.
+Future<String?> _checkNewMessagesInBackground(SharedPreferences prefs) async {
+  final enabled = prefs.getBool(MessagesLocalStore.notifyEnabledKey) ?? true;
+  final notificationsOn =
+      prefs.getBool(AppConstants.prefNotificationsEnabled) ?? false;
+  if (!enabled || !notificationsOn) return null;
+
+  final boxes = MessagesLocalStore.readMailboxes(prefs);
+  if (boxes.isEmpty) return null;
+
+  final api = ApiClient();
+  await api.loadSavedToken();
+  final repo = MessagesRepository(api);
+  final fresh = <({String sender, String subject})>[];
+
+  try {
+    for (final box in boxes) {
+      final page = await repo.fetchReceived(box, perPage: 20);
+      final seen = MessagesLocalStore.readSeen(prefs, box);
+      if (seen != null) {
+        for (final m in page.messages) {
+          if (!m.read && !seen.contains(m.id)) {
+            fresh.add((sender: m.senderName, subject: m.subject));
+          }
+        }
+      }
+      // Première synchro de la boîte : on indexe sans notifier
+      await MessagesLocalStore.addSeen(prefs, box, page.messages.map((m) => m.id));
+    }
+  } on AuthException {
+    // Session expirée : la reconnexion est gérée (une seule fois) par la
+    // vérification des notes, pas ici
+    return 'Messages : session expirée';
+  } catch (e) {
+    return 'Messages : erreur';
+  }
+
+  if (fresh.isEmpty) return 'Messages : rien de nouveau';
+  await _showMessagesNotification(fresh);
+  return 'Messages : ${fresh.length} nouveau${fresh.length > 1 ? 'x' : ''}';
+}
+
+/// Notification « Nouveau message de … » (payload `messages`)
+Future<void> _showMessagesNotification(
+  List<({String sender, String subject})> messages,
+) async {
+  final notifications = FlutterLocalNotificationsPlugin();
+  await notifications.initialize(const InitializationSettings(
+    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    iOS: DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    ),
+  ));
+  if (Platform.isAndroid) {
+    await notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(const AndroidNotificationChannel(
+          'messages',
+          'Messages',
+          description: 'Nouveaux messages de l\'établissement',
+          importance: Importance.high,
+        ));
+  }
+
+  final lines = messages.map((m) => '${m.sender} : ${m.subject}').toList();
+  final single = messages.length == 1;
+  await notifications.show(
+    // Identifiant fixe : une seule notification « messages », mise à jour
+    424242,
+    single ? 'Nouveau message de ${messages.first.sender}' : '${messages.length} nouveaux messages',
+    single ? messages.first.subject : lines.take(3).join('\n'),
+    NotificationDetails(
+      android: AndroidNotificationDetails(
+        'messages',
+        'Messages',
+        channelDescription: 'Nouveaux messages de l\'établissement',
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+        styleInformation: single
+            ? BigTextStyleInformation(messages.first.subject)
+            : InboxStyleInformation(lines, summaryText: '${messages.length} nouveaux messages'),
+      ),
+      iOS: const DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+    ),
+    payload: 'messages',
+  );
 }
 
 /// Affiche une notification depuis la tâche en arrière-plan

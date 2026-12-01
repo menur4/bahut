@@ -13,6 +13,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../features/gamification/presentation/widgets/badge_celebration.dart';
 import '../../router/app_router.dart';
 import 'floating_nav_bar.dart';
+import '../../features/messages/presentation/providers/messages_provider.dart';
 
 /// Scaffold principal avec navigation bottom
 /// Conforme aux HIG Apple (icônes adaptatives, haptic feedback, accessibilité)
@@ -32,8 +33,8 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     final location = GoRouterState.of(context).matchedLocation;
     if (location.startsWith('/dashboard')) return 0;
     if (location.startsWith('/grades')) return 1;
-    if (location.startsWith('/schedule')) return 2;
-    if (location.startsWith('/homework')) return 3;
+    if (location.startsWith('/schedule') || location.startsWith('/homework')) return 2;
+    if (location.startsWith('/messages')) return 3;
     if (location.startsWith('/profile')) return 4;
     return 0;
   }
@@ -55,7 +56,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         context.go(AppRoutes.schedule);
         break;
       case 3:
-        context.go(AppRoutes.homework);
+        context.go(AppRoutes.messages);
         break;
       case 4:
         context.go(AppRoutes.profile);
@@ -167,6 +168,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
   Widget build(BuildContext context) {
     final palette = ref.watch(currentPaletteProvider);
     final selectedIndex = _calculateSelectedIndex(context);
+    final unreadMessages = ref.watch(messagesProvider.select((s) => s.totalUnread));
     final isIOS = Platform.isIOS;
 
     return PopScope(
@@ -212,14 +214,17 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                 FloatingNavItem(
                   icon: isIOS ? CupertinoIcons.calendar : Icons.calendar_today_outlined,
                   activeIcon: isIOS ? CupertinoIcons.calendar : Icons.calendar_today_rounded,
-                  label: 'Planning',
-                  tooltip: 'Emploi du temps',
+                  label: 'Agenda',
+                  tooltip: 'Cours et devoirs',
                 ),
                 FloatingNavItem(
-                  icon: isIOS ? CupertinoIcons.book : Icons.menu_book_outlined,
-                  activeIcon: isIOS ? CupertinoIcons.book_fill : Icons.menu_book_rounded,
-                  label: 'Devoirs',
-                  tooltip: 'Cahier de texte',
+                  icon: isIOS ? CupertinoIcons.mail : Icons.mail_outline_rounded,
+                  activeIcon: isIOS ? CupertinoIcons.mail_solid : Icons.mail_rounded,
+                  label: 'Messages',
+                  tooltip: unreadMessages > 0
+                      ? '$unreadMessages message${unreadMessages > 1 ? 's' : ''} non lu${unreadMessages > 1 ? 's' : ''}'
+                      : 'Messagerie',
+                  showDot: unreadMessages > 0,
                 ),
                 FloatingNavItem(
                   icon: isIOS ? CupertinoIcons.person : Icons.person_outline,

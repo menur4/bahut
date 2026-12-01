@@ -19,6 +19,7 @@ class NotificationChannels {
   static const String newGrades = 'new_grades';
   static const String homeworkReminders = 'homework_reminders';
   static const String averageAlerts = 'average_alerts';
+  static const String messages = 'messages';
   static const String general = 'general';
 }
 
@@ -117,6 +118,15 @@ class NotificationService {
         'Alertes de moyenne',
         description: 'Alertes quand la moyenne change significativement',
         importance: Importance.defaultImportance,
+      ),
+    );
+
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationChannels.messages,
+        'Messages',
+        description: 'Nouveaux messages de l\'établissement',
+        importance: Importance.high,
       ),
     );
   }

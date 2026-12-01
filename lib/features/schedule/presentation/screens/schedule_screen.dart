@@ -54,7 +54,10 @@ class SubjectColors {
 
 /// Ecran de l'emploi du temps - Design Glassmorphism
 class ScheduleScreen extends ConsumerStatefulWidget {
-  const ScheduleScreen({super.key});
+  /// Intégré à l'Agenda : sans grand titre (porté par l'Agenda)
+  final bool embedded;
+
+  const ScheduleScreen({super.key, this.embedded = false});
 
   @override
   ConsumerState<ScheduleScreen> createState() => _ScheduleScreenState();
@@ -141,17 +144,20 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
+        top: !widget.embedded,
         bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Titre + actions
+            // Titre + actions (intégré : actions seules, alignées à droite)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 16, 14),
+              padding: widget.embedded
+                  ? const EdgeInsets.fromLTRB(20, 0, 16, 8)
+                  : const EdgeInsets.fromLTRB(20, 12, 16, 14),
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
+                    child: widget.embedded ? const SizedBox(height: 40) : Text(
                       'Planning',
                       style: TextStyle(
                         fontSize: 34,
