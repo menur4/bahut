@@ -39,16 +39,7 @@ class AverageCalculator {
       final average = calculateWeightedAverage(grades);
       final validGrades = grades.where((g) => g.isValidForCalculation).toList();
 
-      // Calculer la moyenne de classe (si disponible)
-      double? classAverage;
-      final gradesWithClassAvg = validGrades.where((g) => g.moyenneClasseDouble != null).toList();
-      if (gradesWithClassAvg.isNotEmpty) {
-        double sum = 0;
-        for (final g in gradesWithClassAvg) {
-          sum += g.moyenneClasseDouble!;
-        }
-        classAverage = sum / gradesWithClassAvg.length;
-      }
+      final classAverage = calculateClassAverage(validGrades);
 
       result[subjectName] = SubjectAverage(
         subjectName: subjectName,
@@ -67,13 +58,34 @@ class AverageCalculator {
     return sorted;
   }
 
+  /// Moyenne de classe d'une matière à partir des moyennes de classe de
+  /// chaque devoir : chacune est ramenée sur 20 (une moyenne de 7,2 sur un
+  /// devoir noté /10 vaut 14,4) puis pondérée par le coefficient du devoir.
+  /// Null si aucun devoir n'a de moyenne de classe.
+  static double? calculateClassAverage(List<GradeModel> grades) {
+    double sumWeighted = 0;
+    double sumCoef = 0;
+    for (final g in grades) {
+      if (!g.isValidForCalculation) continue;
+      final classAvg = g.moyenneClasseDouble;
+      final scale = g.noteSurDouble;
+      if (classAvg == null || scale <= 0) continue;
+      sumWeighted += (classAvg / scale) * 20 * g.coefDouble;
+      sumCoef += g.coefDouble;
+    }
+    if (sumCoef == 0) return null;
+    return sumWeighted / sumCoef;
+  }
+
   /// Calcule la moyenne générale
-  /// = Moyenne des moyennes par matière (pondérées si coefficients matière disponibles)
+  /// = Moyenne des moyennes par matière principale (codeMatiere : les
+  /// sous-matières, ex. Anglais écrit/oral, comptent dans leur matière),
+  /// même méthode que le dashboard.
   static double? calculateGeneralAverage(List<GradeModel> grades) {
-    // Grouper par matière
+    // Grouper par matière principale
     final bySubject = <String, List<GradeModel>>{};
     for (final grade in grades) {
-      bySubject.putIfAbsent(grade.libelleMatiere, () => []).add(grade);
+      bySubject.putIfAbsent(grade.codeMatiere, () => []).add(grade);
     }
 
     // Calculer les moyennes par matière

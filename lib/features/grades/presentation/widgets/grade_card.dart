@@ -165,7 +165,7 @@ class GradeCard extends StatelessWidget {
                     if (grade.moyenneClasseDouble != null)
                       _MetaChip(
                         icon: Icons.groups_outlined,
-                        text: 'Classe: ${grade.moyenneClasse}',
+                        text: 'Classe : ${grade.moyenneClasse}/${grade.noteSur}',
                         palette: p,
                       ),
                   ],
@@ -370,7 +370,7 @@ class _GradeDetailSheet extends ConsumerWidget {
                       _DetailRow(
                         icon: Icons.groups_outlined,
                         label: 'Moyenne',
-                        value: grade.moyenneClasse!,
+                        value: '${grade.moyenneClasse!}/${grade.noteSur}',
                         palette: p,
                       ),
                     if (grade.minClasse != null)

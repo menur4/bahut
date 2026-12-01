@@ -33,6 +33,9 @@ class SubjectInfo {
     'classAverage': classAverage,
   };
 
+  SubjectInfo withClassAverage(double? value) =>
+      SubjectInfo(name: name, teacher: teacher, classAverage: value);
+
   factory SubjectInfo.fromJson(Map<String, dynamic> json) => SubjectInfo(
     name: json['name'] as String,
     teacher: json['teacher'] as String?,
@@ -49,8 +52,16 @@ class GradesState {
   final String? errorMessage;
   final DateTime? lastSync;
   final Set<int> newGradeIds;
-  /// Correspondance codeMatiere -> infos de discipline (depuis periodes.disciplines)
-  final Map<String, SubjectInfo> subjectInfos;
+
+  /// Correspondance codeMatiere -> nom de discipline et professeur
+  /// (sans moyenne de classe : voir [classAveragesByPeriod])
+  final Map<String, SubjectInfo> baseSubjectInfos;
+
+  /// Moyennes de classe officielles par période puis par matière
+  /// (codePeriode -> codeMatiere -> moyenne /20). Vide si l'établissement ne
+  /// les publie pas (parametrage.moyenneClasse = false) : l'API renvoie alors
+  /// des valeurs sans signification, qu'il ne faut pas afficher.
+  final Map<String, Map<String, double>> classAveragesByPeriod;
 
   const GradesState({
     this.isLoading = false,
@@ -60,8 +71,17 @@ class GradesState {
     this.errorMessage,
     this.lastSync,
     this.newGradeIds = const {},
-    this.subjectInfos = const {},
-  });
+    Map<String, SubjectInfo> subjectInfos = const {},
+    this.classAveragesByPeriod = const {},
+  }) : baseSubjectInfos = subjectInfos;
+
+  /// Infos de matières avec la moyenne de classe de la période sélectionnée
+  Map<String, SubjectInfo> get subjectInfos {
+    final classAvgs = classAveragesByPeriod[selectedPeriod] ?? const {};
+    return baseSubjectInfos.map(
+      (code, info) => MapEntry(code, info.withClassAverage(classAvgs[code])),
+    );
+  }
 
   /// Getter pour compatibilité - retourne juste les noms
   Map<String, String> get subjectNames =>
@@ -181,6 +201,7 @@ class GradesState {
     DateTime? lastSync,
     Set<int>? newGradeIds,
     Map<String, SubjectInfo>? subjectInfos,
+    Map<String, Map<String, double>>? classAveragesByPeriod,
   }) {
     return GradesState(
       isLoading: isLoading ?? this.isLoading,
@@ -190,7 +211,9 @@ class GradesState {
       errorMessage: errorMessage,
       lastSync: lastSync ?? this.lastSync,
       newGradeIds: newGradeIds ?? this.newGradeIds,
-      subjectInfos: subjectInfos ?? this.subjectInfos,
+      subjectInfos: subjectInfos ?? baseSubjectInfos,
+      classAveragesByPeriod:
+          classAveragesByPeriod ?? this.classAveragesByPeriod,
     );
   }
 }
@@ -227,8 +250,10 @@ class GradesNotifier extends StateNotifier<GradesState> {
         // Charger subjectInfos (nouveau format) ou subjectNames (ancien format)
         Map<String, SubjectInfo> subjectInfosMap = {};
         if (cache['subjectInfos'] != null) {
+          // Moyenne de classe ignorée : les anciens caches contenaient des
+          // valeurs non publiées (voir classAveragesByPeriod)
           subjectInfosMap = (cache['subjectInfos'] as Map<String, dynamic>)
-              .map((k, v) => MapEntry(k, SubjectInfo.fromJson(v as Map<String, dynamic>)));
+              .map((k, v) => MapEntry(k, SubjectInfo.fromJson(v as Map<String, dynamic>).withClassAverage(null)));
         } else if (cache['subjectNames'] != null) {
           // Migration depuis l'ancien format
           subjectInfosMap = (cache['subjectNames'] as Map<String, dynamic>)
@@ -249,6 +274,7 @@ class GradesNotifier extends StateNotifier<GradesState> {
           selectedPeriod: currentPeriod?.codePeriode ?? (periodsList.isNotEmpty ? periodsList.first.codePeriode : null),
           lastSync: lastSync,
           subjectInfos: subjectInfosMap,
+          classAveragesByPeriod: _decodeClassAverages(cache['classAveragesByPeriod']),
         );
       }
     } catch (e) {
@@ -354,11 +380,8 @@ class GradesNotifier extends StateNotifier<GradesState> {
                   }
                 }
 
-                // Parser la moyenne de classe
-                double? classAvg;
-                if (moyenneClasse != null && moyenneClasse.isNotEmpty) {
-                  classAvg = double.tryParse(moyenneClasse.replaceAll(',', '.'));
-                }
+                // Moyenne de classe : lue par période plus bas (classAveragesByPeriod)
+                final classAvg = _parseAverage(moyenneClasse);
 
                 debugPrint('  $codeMatiere: $disciplineName (coef: $coef, prof: $teacher, moy: $classAvg)');
 
@@ -369,7 +392,6 @@ class GradesNotifier extends StateNotifier<GradesState> {
                     subjectInfos[codeMatiere] = SubjectInfo(
                       name: disciplineName,
                       teacher: teacher,
-                      classAverage: classAvg,
                     );
                   }
                 }
@@ -379,6 +401,15 @@ class GradesNotifier extends StateNotifier<GradesState> {
           }
         }
       }
+
+      // Moyennes de classe officielles, par période — uniquement si
+      // l'établissement les publie
+      final parametrage = data['parametrage'] as Map<String, dynamic>?;
+      final classAveragesPublished = parametrage?['moyenneClasse'] == true;
+      final classAveragesByPeriod = classAveragesPublished
+          ? _classAveragesByPeriod(periodesList)
+          : <String, Map<String, double>>{};
+      debugPrint('[GRADES] Moyennes de classe publiées: $classAveragesPublished');
 
       final periods = periodesList
           .map((e) => PeriodModel.fromJson(e as Map<String, dynamic>))
@@ -418,7 +449,7 @@ class GradesNotifier extends StateNotifier<GradesState> {
       }
 
       // Sauvegarder dans le cache
-      await _saveToCache(grades, periods, subjectInfos);
+      await _saveToCache(grades, periods, subjectInfos, classAveragesByPeriod);
 
       // Sélectionner la période en cours (basée sur la date actuelle)
       final currentPeriod = _findCurrentPeriod(periods);
@@ -431,6 +462,7 @@ class GradesNotifier extends StateNotifier<GradesState> {
         lastSync: DateTime.now(),
         newGradeIds: newIds,
         subjectInfos: subjectInfos,
+        classAveragesByPeriod: classAveragesByPeriod,
       );
     } on AuthException catch (e) {
       if (e.isTokenExpired) {
@@ -474,10 +506,14 @@ class GradesNotifier extends StateNotifier<GradesState> {
         SubjectInfo(
           name: info['name'] as String,
           teacher: info['teacher'] as String?,
-          classAverage: (info['classAverage'] as num?)?.toDouble(),
         ),
       ),
     );
+    final demoClassAverages = <String, double>{
+      for (final e in DemoData.demoSubjectInfos.entries)
+        if (e.value['classAverage'] != null)
+          e.key: (e.value['classAverage'] as num).toDouble(),
+    };
 
     // Sélectionner la période en cours
     final currentPeriod = _findCurrentPeriod(periods);
@@ -490,17 +526,26 @@ class GradesNotifier extends StateNotifier<GradesState> {
       lastSync: DateTime.now(),
       newGradeIds: const {},
       subjectInfos: subjectInfos,
+      classAveragesByPeriod: {
+        for (final p in periods) p.codePeriode: demoClassAverages,
+      },
     );
   }
 
   /// Sauvegarder les notes dans le cache
-  Future<void> _saveToCache(List<GradeModel> grades, List<PeriodModel> periods, Map<String, SubjectInfo> subjectInfos) async {
+  Future<void> _saveToCache(
+    List<GradeModel> grades,
+    List<PeriodModel> periods,
+    Map<String, SubjectInfo> subjectInfos,
+    Map<String, Map<String, double>> classAveragesByPeriod,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cache = {
         'grades': grades.map((e) => e.toJson()).toList(),
         'periods': periods.map((e) => e.toJson()).toList(),
         'subjectInfos': subjectInfos.map((k, v) => MapEntry(k, v.toJson())),
+        'classAveragesByPeriod': classAveragesByPeriod,
       };
       await prefs.setString(AppConstants.prefGradesCache, jsonEncode(cache));
       await prefs.setString(AppConstants.prefLastSync, DateTime.now().toIso8601String());
@@ -552,5 +597,52 @@ class GradesNotifier extends StateNotifier<GradesState> {
     await prefs.remove(AppConstants.prefGradesCache);
     await prefs.remove(AppConstants.prefLastSync);
     state = const GradesState();
+  }
+}
+
+/// « 14,52 » → 14.52 ; vide ou invalide → null
+double? _parseAverage(Object? value) {
+  if (value == null) return null;
+  final text = value.toString().trim();
+  if (text.isEmpty) return null;
+  return double.tryParse(text.replaceAll(',', '.'));
+}
+
+/// Moyennes de classe officielles par période et par matière principale
+/// (coef > 0), depuis periodes[].ensembleMatieres.disciplines[].moyenneClasse
+Map<String, Map<String, double>> _classAveragesByPeriod(List periodesList) {
+  final result = <String, Map<String, double>>{};
+  for (final p in periodesList) {
+    if (p is! Map<String, dynamic>) continue;
+    final code = p['codePeriode'] as String?;
+    final em = p['ensembleMatieres'] as Map<String, dynamic>?;
+    final disciplines = em?['disciplines'] as List?;
+    if (code == null || disciplines == null) continue;
+    final perSubject = <String, double>{};
+    for (final d in disciplines) {
+      if (d is! Map<String, dynamic>) continue;
+      if (d['sousMatiere'] == true) continue;
+      final subject = d['codeMatiere'] as String?;
+      final avg = _parseAverage(d['moyenneClasse']);
+      if (subject != null && avg != null) {
+        perSubject.putIfAbsent(subject, () => avg);
+      }
+    }
+    if (perSubject.isNotEmpty) result[code] = perSubject;
+  }
+  return result;
+}
+
+Map<String, Map<String, double>> _decodeClassAverages(Object? json) {
+  if (json is! Map) return const {};
+  try {
+    return json.map((period, subjects) => MapEntry(
+          period as String,
+          (subjects as Map).map(
+            (code, value) => MapEntry(code as String, (value as num).toDouble()),
+          ),
+        ));
+  } catch (_) {
+    return const {};
   }
 }
