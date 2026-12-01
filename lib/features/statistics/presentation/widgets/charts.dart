@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../shared/widgets/soft_ui.dart';
 import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
@@ -437,11 +438,7 @@ class StatCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(ChanelTheme.spacing4),
-      decoration: BoxDecoration(
-        color: palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-        border: Border.all(color: palette.borderLight),
-      ),
+      decoration: softCardDecoration(palette),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

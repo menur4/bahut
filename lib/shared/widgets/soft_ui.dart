@@ -265,3 +265,98 @@ class PillSegmentedControl extends StatelessWidget {
     );
   }
 }
+
+/// Décoration des cartes douces (pour les Container existants)
+BoxDecoration softCardDecoration(AppColorPalette palette) => BoxDecoration(
+      color: palette.backgroundCard,
+      borderRadius: BorderRadius.circular(kSoftRadius),
+      border: Border.all(color: palette.borderLight.withValues(alpha: 0.6)),
+      boxShadow: [
+        BoxShadow(
+          color: palette.textPrimary.withValues(alpha: 0.05),
+          blurRadius: 20,
+          offset: const Offset(0, 6),
+        ),
+      ],
+    );
+
+/// Page secondaire : bouton retour rond, titre centré, action optionnelle.
+/// Fond transparent (dégradé peint par MainScaffold ou [withBackground]).
+class SubPageScaffold extends StatelessWidget {
+  final String title;
+  final AppColorPalette palette;
+  final Widget body;
+  final VoidCallback onBack;
+  final Widget? action;
+
+  /// Peindre le dégradé soi-même (page hors du MainScaffold)
+  final bool withBackground;
+
+  const SubPageScaffold({
+    super.key,
+    required this.title,
+    required this.palette,
+    required this.body,
+    required this.onBack,
+    this.action,
+    this.withBackground = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scaffold = Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  RoundIconButton(
+                    icon: Icons.chevron_left_rounded,
+                    palette: palette,
+                    tooltip: 'Retour',
+                    onPressed: onBack,
+                  ),
+                  Expanded(
+                    child: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                  ),
+                  // Équilibre visuel avec le bouton retour
+                  SizedBox(
+                    width: 48,
+                    child: action ?? const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: body),
+          ],
+        ),
+      ),
+    );
+    if (!withBackground) return scaffold;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: palette.backgroundGradient,
+        ),
+      ),
+      child: scaffold,
+    );
+  }
+}

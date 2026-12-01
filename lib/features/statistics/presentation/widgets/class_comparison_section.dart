@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/widgets/soft_ui.dart';
 import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
@@ -25,11 +26,7 @@ class ClassComparisonSection extends StatelessWidget {
     if (!hasClassData) {
       return Container(
         padding: const EdgeInsets.all(ChanelTheme.spacing4),
-        decoration: BoxDecoration(
-          color: palette.backgroundCard,
-          borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-          border: Border.all(color: palette.borderLight),
-        ),
+        decoration: softCardDecoration(palette),
         child: Column(
           children: [
             Icon(
@@ -54,11 +51,7 @@ class ClassComparisonSection extends StatelessWidget {
     final comparison = _calculateClassComparison();
 
     return Container(
-      decoration: BoxDecoration(
-        color: palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-        border: Border.all(color: palette.borderLight),
-      ),
+      decoration: softCardDecoration(palette),
       child: Column(
         children: [
           // Header avec moyenne générale vs classe

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_platform_widgets/flutter_platform_widgets.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/widgets/soft_ui.dart';
+import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
@@ -22,26 +24,10 @@ class StatisticsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = ref.watch(currentPaletteProvider);
 
-    return PlatformScaffold(
-      backgroundColor: palette.backgroundSecondary,
-      appBar: PlatformAppBar(
-        title: Text(
-          'STATISTIQUES',
-          style: ChanelTypography.titleMedium.copyWith(
-            letterSpacing: ChanelTypography.letterSpacingWider,
-            color: palette.textPrimary,
-          ),
-        ),
-        material: (_, __) => MaterialAppBarData(
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: palette.backgroundPrimary,
-        ),
-        cupertino: (_, __) => CupertinoNavigationBarData(
-          border: null,
-          backgroundColor: palette.backgroundPrimary,
-        ),
-      ),
+    return SubPageScaffold(
+      title: 'Statistiques',
+      palette: palette,
+      onBack: () => context.canPop() ? context.pop() : context.go('/dashboard'),
       body: const StatisticsScreenContent(),
     );
   }
@@ -65,13 +51,16 @@ class StatisticsScreenContent extends ConsumerWidget {
       return _EmptyStats(palette: palette);
     }
 
+    final hasClassData = stats.classGeneralAverage != null ||
+        stats.subjectStats.any((s) => s.classAverage != null);
+
     return RefreshIndicator(
       onRefresh: () async {
         await ref.read(gradesStateProvider.notifier).fetchGrades(forceRefresh: true);
       },
       color: palette.primary,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(ChanelTheme.spacing4),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -90,11 +79,7 @@ class StatisticsScreenContent extends ConsumerWidget {
                         const SizedBox(height: ChanelTheme.spacing3),
                         Container(
                           padding: const EdgeInsets.all(ChanelTheme.spacing4),
-                          decoration: BoxDecoration(
-                            color: palette.backgroundCard,
-                            borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-                            border: Border.all(color: palette.borderLight),
-                          ),
+                          decoration: softCardDecoration(palette),
                           child: AverageEvolutionChart(
                             data: stats.evolution,
                             palette: palette,
@@ -108,11 +93,7 @@ class StatisticsScreenContent extends ConsumerWidget {
                         const SizedBox(height: ChanelTheme.spacing3),
                         Container(
                           padding: const EdgeInsets.all(ChanelTheme.spacing4),
-                          decoration: BoxDecoration(
-                            color: palette.backgroundCard,
-                            borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-                            border: Border.all(color: palette.borderLight),
-                          ),
+                          decoration: softCardDecoration(palette),
                           child: GradeDistributionChart(
                             data: stats.distribution,
                             palette: palette,
@@ -121,14 +102,17 @@ class StatisticsScreenContent extends ConsumerWidget {
                         ),
                         const SizedBox(height: ChanelTheme.spacing6),
 
-                        // Comparaison avec la classe
-                        _buildSectionTitle('Vs la classe', palette),
-                        const SizedBox(height: ChanelTheme.spacing3),
-                        ClassComparisonSection(
-                          stats: stats,
-                          palette: palette,
-                        ),
-                        const SizedBox(height: ChanelTheme.spacing6),
+                        // Comparaison avec la classe (seulement si
+                        // l'établissement publie les moyennes de classe)
+                        if (hasClassData) ...[
+                          _buildSectionTitle('Vs la classe', palette),
+                          const SizedBox(height: ChanelTheme.spacing3),
+                          ClassComparisonSection(
+                            stats: stats,
+                            palette: palette,
+                          ),
+                          const SizedBox(height: ChanelTheme.spacing6),
+                        ],
 
                         // Radar des matières
                         if (stats.subjectStats.length >= 3) ...[
@@ -136,11 +120,7 @@ class StatisticsScreenContent extends ConsumerWidget {
                           const SizedBox(height: ChanelTheme.spacing3),
                           Container(
                             padding: const EdgeInsets.all(ChanelTheme.spacing4),
-                            decoration: BoxDecoration(
-                              color: palette.backgroundCard,
-                              borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-                              border: Border.all(color: palette.borderLight),
-                            ),
+                            decoration: softCardDecoration(palette),
                             child: Column(
                               children: [
                                 SubjectRadarChart(
@@ -153,8 +133,10 @@ class StatisticsScreenContent extends ConsumerWidget {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     _LegendDot(color: palette.primary, label: 'Ma moyenne'),
-                                    const SizedBox(width: ChanelTheme.spacing4),
-                                    _LegendDot(color: palette.textMuted, label: 'Classe'),
+                                    if (hasClassData) ...[
+                                      const SizedBox(width: ChanelTheme.spacing4),
+                                      _LegendDot(color: palette.textMuted, label: 'Classe'),
+                                    ],
                                   ],
                                 ),
                               ],
@@ -175,14 +157,8 @@ class StatisticsScreenContent extends ConsumerWidget {
                 );
   }
 
-  Widget _buildSectionTitle(String title, palette) {
-    return Text(
-      title.toUpperCase(),
-      style: ChanelTypography.labelMedium.copyWith(
-        color: palette.textMuted,
-        letterSpacing: ChanelTypography.letterSpacingWider,
-      ),
-    );
+  Widget _buildSectionTitle(String title, AppColorPalette palette) {
+    return SectionTitle(title: title, palette: palette);
   }
 }
 
@@ -316,11 +292,7 @@ class _SubjectRanking extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-        border: Border.all(color: palette.borderLight),
-      ),
+      decoration: softCardDecoration(palette),
       child: ListView.separated(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),

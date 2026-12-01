@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_platform_widgets/flutter_platform_widgets.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/utils/text_format.dart';
 import '../../../../core/theme/app_themes.dart';
-import '../../../../core/theme/chanel_theme.dart';
 import '../../../../core/theme/chanel_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../shared/widgets/soft_ui.dart';
+import '../../../../shared/widgets/subject_icon.dart';
 import '../../../grades/data/models/grade_model.dart';
 import '../../../grades/presentation/providers/grades_provider.dart';
 import '../../../grades/presentation/widgets/grade_card.dart';
@@ -52,25 +53,10 @@ class _NewGradesScreenState extends ConsumerState<NewGradesScreen> {
         _cutoffReady ? _cutoff : ref.read(gradeArrivalProvider).lastViewed;
     final unreadCount = feed.where((i) => i.isUnreadSince(cutoff)).length;
 
-    return PlatformScaffold(
-      backgroundColor: palette.backgroundSecondary,
-      appBar: PlatformAppBar(
-        title: Text(
-          'NOUVELLES NOTES',
-          style: ChanelTypography.titleMedium.copyWith(
-            letterSpacing: ChanelTypography.letterSpacingWider,
-          ),
-        ),
-        material: (_, __) => MaterialAppBarData(
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: palette.backgroundPrimary,
-        ),
-        cupertino: (_, __) => CupertinoNavigationBarData(
-          border: null,
-          backgroundColor: palette.backgroundPrimary,
-        ),
-      ),
+    return SubPageScaffold(
+      title: 'Nouvelles notes',
+      palette: palette,
+      onBack: () => context.canPop() ? context.pop() : context.go('/dashboard'),
       body: RefreshIndicator(
         color: palette.primary,
         onRefresh: () => ref
@@ -115,83 +101,56 @@ class _NewGradesScreenState extends ConsumerState<NewGradesScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(ChanelTheme.spacing4),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
       children: [
-        _buildSummary(unreadCount, palette),
+        if (unreadCount > 0) _buildSummary(unreadCount, palette),
         for (final entry in sections.entries) ...[
-          const SizedBox(height: ChanelTheme.spacing4),
           Padding(
-            padding: const EdgeInsets.only(
-              left: ChanelTheme.spacing1,
-              bottom: ChanelTheme.spacing2,
-            ),
+            padding: const EdgeInsets.only(left: 4, top: 16, bottom: 10),
             child: Text(
               entry.key.toUpperCase(),
-              style: ChanelTypography.labelSmall.copyWith(
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
                 color: palette.textTertiary,
-                letterSpacing: 1.5,
               ),
             ),
           ),
-          Container(
-            decoration: BoxDecoration(
-              color: palette.backgroundCard,
-              borderRadius: BorderRadius.circular(ChanelTheme.radiusLg),
-              border: Border.all(color: palette.borderLight),
+          for (final item in entry.value)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _GradeFeedTile(
+                item: item,
+                isUnread: item.isUnreadSince(cutoff),
+                palette: palette,
+              ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < entry.value.length; i++) ...[
-                  if (i > 0)
-                    Divider(height: 1, indent: 16, color: palette.borderLight),
-                  _GradeFeedTile(
-                    item: entry.value[i],
-                    isUnread: entry.value[i].isUnreadSince(cutoff),
-                    palette: palette,
-                  ),
-                ],
-              ],
-            ),
-          ),
         ],
-        const SizedBox(height: ChanelTheme.spacing8),
       ],
     );
   }
 
   Widget _buildSummary(int unreadCount, AppColorPalette palette) {
-    final hasUnread = unreadCount > 0;
     return Container(
-      padding: const EdgeInsets.all(ChanelTheme.spacing4),
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: hasUnread
-            ? palette.info.withValues(alpha: 0.08)
-            : palette.backgroundCard,
-        borderRadius: BorderRadius.circular(ChanelTheme.radiusLg),
-        border: Border.all(
-          color: hasUnread
-              ? palette.info.withValues(alpha: 0.3)
-              : palette.borderLight,
-        ),
+        color: palette.secondary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
-          Icon(
-            hasUnread
-                ? Icons.mark_email_unread_outlined
-                : Icons.done_all_rounded,
-            color: hasUnread ? palette.info : palette.textTertiary,
-          ),
-          const SizedBox(width: ChanelTheme.spacing3),
+          Icon(Icons.auto_awesome_rounded, size: 20, color: palette.secondary),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
-              hasUnread
-                  ? unreadCount == 1
-                      ? '1 nouvelle note depuis votre dernière visite'
-                      : '$unreadCount nouvelles notes depuis votre dernière visite'
-                  : 'Vous êtes à jour : aucune nouvelle note depuis votre dernière visite',
-              style: ChanelTypography.bodyMedium.copyWith(
+              unreadCount == 1
+                  ? '1 nouvelle note depuis votre dernière visite'
+                  : '$unreadCount nouvelles notes depuis votre dernière visite',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
                 color: palette.textPrimary,
               ),
             ),
@@ -230,109 +189,109 @@ class _GradeFeedTile extends StatelessWidget {
     final grade = item.grade;
     final sur20 = grade.valeurSur20;
     final gradeColor =
-        sur20 != null ? palette.gradeColor(sur20) : palette.textPrimary;
+        sur20 != null ? palette.gradeColor(sur20) : palette.textSecondary;
+    final visual = subjectVisual(grade.codeMatiere, item.subjectName, palette);
 
     final details = <String>[
       if (grade.devoir.isNotEmpty) grade.devoir,
       if (grade.coefDouble != 1.0) 'Coef ${grade.coef}',
       if (grade.nonSignificatif) 'Non significative',
     ];
+    final time = _timeLabel();
 
-    return InkWell(
+    return SoftCard(
+      palette: palette,
+      padding: const EdgeInsets.all(14),
       onTap: () => GradeCard.showDetailSheet(context, grade, palette: palette),
-      child: Container(
-        color: isUnread ? palette.info.withValues(alpha: 0.05) : null,
-        padding: const EdgeInsets.all(ChanelTheme.spacing4),
-        child: Row(
-          children: [
-            // Indicateur « nouveau »
-            Container(
-              width: 8,
-              height: 8,
-              margin: const EdgeInsets.only(right: ChanelTheme.spacing3),
-              decoration: BoxDecoration(
-                color: isUnread ? palette.info : Colors.transparent,
-                shape: BoxShape.circle,
-              ),
-            ),
-
-            // Matière + devoir
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    prettySubject(item.subjectName),
-                    style: ChanelTypography.bodyMedium.copyWith(
-                      fontWeight: isUnread ? FontWeight.w700 : FontWeight.w500,
-                      color: palette.textPrimary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (details.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      details.join(' · '),
-                      style: ChanelTypography.bodySmall.copyWith(
-                        color: palette.textTertiary,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                  if (_timeLabel().isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      _timeLabel(),
-                      style: ChanelTypography.labelSmall.copyWith(
-                        color: palette.textMuted,
+      child: Row(
+        children: [
+          TintedIcon(icon: visual.icon, color: visual.color, size: 46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        prettySubject(item.subjectName),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: palette.textPrimary,
+                        ),
                       ),
                     ),
+                    if (time.isNotEmpty)
+                      Text(
+                        time,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: palette.textTertiary,
+                        ),
+                      ),
+                    if (isUnread) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: palette.secondary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ),
-
-            const SizedBox(width: ChanelTheme.spacing3),
-
-            // Note
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: ChanelTheme.spacing3,
-                vertical: ChanelTheme.spacing2,
-              ),
-              decoration: BoxDecoration(
-                color: sur20 != null
-                    ? gradeColor.withValues(alpha: 0.1)
-                    : palette.backgroundTertiary,
-                borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
-              ),
-              child: Text(
-                gradeLabel(grade.valeur, grade.noteSur),
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: gradeColor,
                 ),
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    details.join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: palette.textSecondary,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: gradeColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              gradeLabel(grade.valeur, grade.noteSur),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: gradeColor,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  /// « Arrivée à 14:32 » si l'heure exacte est connue, sinon la date du devoir
+  /// « 14:32 » si l'heure d'arrivée est connue, sinon la date du devoir
   String _timeLabel() {
-    final parts = <String>[];
     if (item.hasExactArrival) {
-      parts.add('Arrivée à ${DateFormat('HH:mm').format(item.arrivedAt!)}');
+      return DateFormat('HH:mm').format(item.arrivedAt!);
     }
     final devoirDate = item.grade.dateTime;
     if (devoirDate != null) {
-      parts.add('Devoir du ${DateFormat('d MMM', 'fr_FR').format(devoirDate)}');
+      return DateFormat('d MMM', 'fr_FR').format(devoirDate);
     }
-    return parts.join(' · ');
+    return '';
   }
 }

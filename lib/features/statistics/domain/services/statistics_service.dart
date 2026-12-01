@@ -1,7 +1,7 @@
-import 'dart:math';
 import 'dart:ui' show Color;
 
 import '../../../../core/theme/app_themes.dart';
+import '../../../dashboard/domain/average_evolution.dart';
 import '../../../grades/data/models/grade_model.dart';
 
 /// Point de données pour un graphique temporel
@@ -307,49 +307,13 @@ class StatisticsService {
     });
   }
 
-  /// Calcule l'évolution des moyennes dans le temps
+  /// Évolution de la moyenne générale, semaine par semaine — même méthode
+  /// que le chiffre et la courbe du dashboard (le dernier point = moyenne
+  /// affichée)
   static List<TimeSeriesPoint> _calculateEvolution(List<GradeModel> grades) {
-    if (grades.isEmpty) return [];
-
-    // Trier par date (utiliser dateTime au lieu de date)
-    final sorted = grades.where((g) => g.dateTime != null).toList()
-      ..sort((a, b) => a.dateTime!.compareTo(b.dateTime!));
-
-    if (sorted.isEmpty) return [];
-
-    // Grouper par semaine
-    final byWeek = <DateTime, List<GradeModel>>{};
-    for (final grade in sorted) {
-      final weekStart = _getWeekStart(grade.dateTime!);
-      byWeek.putIfAbsent(weekStart, () => []).add(grade);
-    }
-
-    // Calculer moyenne cumulative
-    final points = <TimeSeriesPoint>[];
-    double runningSum = 0;
-    double runningCoef = 0;
-
-    final sortedWeeks = byWeek.keys.toList()..sort();
-    for (final week in sortedWeeks) {
-      final weekGrades = byWeek[week]!;
-
-      for (final grade in weekGrades) {
-        final val = grade.valeurSur20;
-        if (val != null && grade.isValidForCalculation) {
-          runningSum += val * grade.coefDouble;
-          runningCoef += grade.coefDouble;
-        }
-      }
-
-      if (runningCoef > 0) {
-        points.add(TimeSeriesPoint(
-          date: week,
-          value: runningSum / runningCoef,
-        ));
-      }
-    }
-
-    return points;
+    return averageEvolution(grades)
+        .map((p) => TimeSeriesPoint(date: p.date, value: p.value))
+        .toList();
   }
 
   /// Calcule l'évolution d'une matière
@@ -388,12 +352,6 @@ class StatisticsService {
 
     final slope = (n * sumXY - sumX * sumY) / denominator;
     return slope;
-  }
-
-  /// Obtient le début de la semaine pour une date
-  static DateTime _getWeekStart(DateTime date) {
-    final weekday = date.weekday;
-    return DateTime(date.year, date.month, date.day - weekday + 1);
   }
 
   /// Formate une tendance en texte

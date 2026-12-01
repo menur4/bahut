@@ -102,11 +102,11 @@ class _GradesHubScreenState extends ConsumerState<GradesHubScreen>
               ),
             ),
 
-            // Trimestres (onglet Notes)
             AnimatedBuilder(
               animation: _tabController,
               builder: (context, child) {
-                if (_tabController.index != 0 || gradesState.periods.isEmpty) {
+                // Trimestres pour Notes, Moyennes et Stats (pas le simulateur)
+                if (_tabController.index > 2 || gradesState.periods.isEmpty) {
                   return const SizedBox(height: 8);
                 }
                 return Padding(
