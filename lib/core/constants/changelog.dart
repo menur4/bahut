@@ -14,6 +14,16 @@ class ChangelogEntry {
 /// Historique des versions de Bahut
 const List<ChangelogEntry> appChangelog = [
   ChangelogEntry(
+    version: '1.7.0',
+    date: 'Décembre 2026',
+    changes: [
+      'Messagerie : lisez les messages de l\'établissement directement dans l\'application',
+      'Notification à l\'arrivée d\'un nouveau message',
+      'Nouvel onglet Agenda qui réunit l\'emploi du temps et les devoirs',
+      'Barre du bas réorganisée : Accueil, Notes, Agenda, Messages, Profil',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.6.1',
     date: 'Décembre 2026',
     changes: [

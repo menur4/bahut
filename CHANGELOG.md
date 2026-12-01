@@ -1,5 +1,19 @@
 # Changelog — Bahut
 
+## [1.7.0] — 2026-12-01
+
+### Nouveautés
+- ✉️ Messagerie École Directe dans l'application : messages de la famille et de l'élève, non-lus, lecture avec mise en forme et liens
+- 🔔 Notification à l'arrivée d'un nouveau message (activable dans Réglages → Synchronisation)
+- 🗓️ Nouvel onglet Agenda : emploi du temps (Cours) et cahier de texte (Devoirs) réunis
+- 🎨 Barre du bas réorganisée : Accueil · Notes · Agenda · Messages · Profil
+
+### Limites connues
+- Pas encore de réponse ni d'écriture de message
+- Pièces jointes listées, à ouvrir sur le site École Directe
+
+---
+
 ## [1.6.1] — 2026-12-01
 
 ### Nouveautés
