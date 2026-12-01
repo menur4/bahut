@@ -37,6 +37,10 @@ class NotificationService {
   bool _isInitialized = false;
   static bool _timezoneInitialized = false;
 
+  /// Payload de la dernière notification tapée, en attente de navigation.
+  /// Consommé (remis à null) par l'app une fois la navigation effectuée.
+  static final ValueNotifier<String?> tappedPayload = ValueNotifier(null);
+
   /// Initialise le service de notifications
   Future<void> initialize() async {
     if (_isInitialized) return;
@@ -63,6 +67,17 @@ class NotificationService {
       initSettings,
       onDidReceiveNotificationResponse: _onNotificationTapped,
     );
+
+    // App lancée (à froid) par un tap sur une notification
+    try {
+      final launchDetails =
+          await _notifications.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp ?? false) {
+        tappedPayload.value = launchDetails!.notificationResponse?.payload;
+      }
+    } catch (e) {
+      debugPrint('[NOTIF] Launch details error: $e');
+    }
 
     // Créer les canaux Android
     if (Platform.isAndroid) {
@@ -109,7 +124,7 @@ class NotificationService {
   /// Callback quand une notification est tapée
   void _onNotificationTapped(NotificationResponse response) {
     debugPrint('[NOTIF] Notification tapped: ${response.payload}');
-    // TODO: Naviguer vers l'écran approprié selon le payload
+    tappedPayload.value = response.payload;
   }
 
   /// Demande les permissions de notification

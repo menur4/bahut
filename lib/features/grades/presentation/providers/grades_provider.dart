@@ -8,6 +8,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/demo/demo_data.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/services/grade_arrival_store.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/grade_model.dart';
@@ -395,6 +396,12 @@ class GradesNotifier extends StateNotifier<GradesState> {
       // Trouver les IDs des nouvelles notes
       final currentIds = grades.map((g) => g.id).toSet();
       final newIds = currentIds.difference(seenIds);
+
+      // Mémoriser l'instant d'arrivée des nouvelles notes (sauf au tout premier
+      // chargement, où toutes les notes seraient considérées comme nouvelles)
+      if (seenIds.isNotEmpty) {
+        await GradeArrivalStore.recordArrivals(prefs, newIds);
+      }
 
       // Sauvegarder tous les IDs comme vus
       await prefs.setString(

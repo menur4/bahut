@@ -17,6 +17,7 @@ import '../features/vie_scolaire/presentation/screens/vie_scolaire_screen.dart';
 import '../features/statistics/presentation/screens/statistics_screen.dart';
 import '../features/simulation/presentation/screens/simulation_screen.dart';
 import '../features/gamification/presentation/screens/badges_screen.dart';
+import '../features/new_grades/presentation/screens/new_grades_screen.dart';
 import '../features/auth/presentation/providers/auth_provider.dart';
 import '../shared/widgets/main_scaffold.dart';
 import '../shared/widgets/loading_screen.dart';
@@ -226,6 +227,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               child: BadgesScreen(),
             ),
           ),
+          GoRoute(
+            path: '/new-grades',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: NewGradesScreen(),
+            ),
+          ),
         ],
       ),
     ],
@@ -250,4 +257,5 @@ class AppRoutes {
   static const String statistics = '/statistics';
   static const String simulation = '/simulation';
   static const String badges = '/badges';
+  static const String newGrades = '/new-grades';
 }

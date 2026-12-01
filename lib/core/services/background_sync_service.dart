@@ -12,6 +12,7 @@ import '../constants/app_constants.dart';
 import '../demo/demo_data.dart';
 import '../errors/exceptions.dart';
 import '../network/api_client.dart';
+import 'grade_arrival_store.dart';
 
 /// Fréquence de synchronisation en arrière-plan
 enum SyncFrequency {
@@ -240,6 +241,9 @@ Future<String> _checkNewGradesInBackground(SharedPreferences prefs) async {
     );
     return 'OK — aucune nouvelle note';
   }
+
+  // Mémoriser l'instant d'arrivée (écran « Nouvelles notes »)
+  await GradeArrivalStore.recordArrivals(prefs, newIds);
 
   // Collecter les détails des nouvelles notes
   final gradesBySubject = <String, List<String>>{};

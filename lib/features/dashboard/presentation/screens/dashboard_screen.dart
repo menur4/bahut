@@ -13,6 +13,7 @@ import '../../../../shared/widgets/loading_screen.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../grades/data/models/grade_model.dart';
 import '../../../grades/presentation/providers/grades_provider.dart';
+import '../../../new_grades/presentation/providers/new_grades_provider.dart';
 import '../../../statistics/presentation/providers/goals_provider.dart';
 import '../../../homework/presentation/providers/homework_provider.dart';
 import '../../../schedule/presentation/providers/schedule_provider.dart';
@@ -304,7 +305,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
               // Dernières notes
               if (gradesState.grades.isNotEmpty) ...[
-                _buildSectionTitle('DERNIÈRES NOTES', palette),
+                _buildRecentGradesHeader(palette),
                 const SizedBox(height: ChanelTheme.spacing3),
                 _buildRecentGrades(gradesState, palette),
               ],
@@ -613,20 +614,63 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     ];
   }
 
+  /// Titre « Dernières notes » + accès au fil complet avec compteur de non lues
+  Widget _buildRecentGradesHeader(AppColorPalette palette) {
+    final unread = ref.watch(unreadGradesCountProvider);
+    return Row(
+      children: [
+        Expanded(child: _buildSectionTitle('DERNIÈRES NOTES', palette)),
+        InkWell(
+          borderRadius: BorderRadius.circular(ChanelTheme.radiusMd),
+          onTap: () => context.push('/new-grades'),
+          child: ConstrainedBox(
+            // Cible tactile minimale 44pt
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: ChanelTheme.spacing2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (unread > 0) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: palette.info,
+                        borderRadius: BorderRadius.circular(ChanelTheme.radiusFull),
+                      ),
+                      child: Text(
+                        unread == 1 ? '1 nouvelle' : '$unread nouvelles',
+                        style: ChanelTypography.labelSmall.copyWith(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: ChanelTheme.spacing2),
+                  ],
+                  Text(
+                    'Tout voir',
+                    style: ChanelTypography.labelSmall.copyWith(
+                      color: palette.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, size: 16, color: palette.primary),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildRecentGrades(GradesState gradesState, AppColorPalette palette) {
-    // Trier les notes par date de saisie décroissante (quand elles sont apparues)
-    // pour afficher les notes les plus récemment ajoutées
-    final sortedGrades = List<GradeModel>.from(gradesState.filteredGrades)
-      ..sort((a, b) {
-        // Trier par dateSaisie (date de publication par le prof), puis par id
-        // comme tiebreaker (id plus élevé = note plus récente dans l'API)
-        final dateA = a.dateSaisieTime ?? DateTime(1900);
-        final dateB = b.dateSaisieTime ?? DateTime(1900);
-        final cmp = dateB.compareTo(dateA);
-        if (cmp != 0) return cmp;
-        return b.id.compareTo(a.id);
-      });
-    final recentGrades = sortedGrades.take(5).toList();
+    // Même ordre que l'écran « Nouvelles notes » : ordre d'arrivée dans l'app
+    // (à défaut, date de saisie par le professeur puis id)
+    final recentItems = ref.watch(gradeFeedProvider).take(5).toList();
+    final lastViewed = ref.watch(gradeArrivalProvider).lastViewed;
 
     return Container(
       decoration: BoxDecoration(
@@ -637,17 +681,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       child: ListView.separated(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: recentGrades.length,
+        itemCount: recentItems.length,
         separatorBuilder: (_, __) => Divider(height: 1, indent: 16, color: palette.borderLight),
         itemBuilder: (context, index) {
-          final grade = recentGrades[index];
-          final isNew = gradesState.isNewGrade(grade.id ?? 0);
-          final subjectName = gradesState.subjectNames[grade.codeMatiere] ??
-              grade.libelleMatiere ??
-              grade.codeMatiere;
+          final item = recentItems[index];
+          final grade = item.grade;
+          final isNew = item.isUnreadSince(lastViewed);
+          final subjectName = item.subjectName;
 
           return InkWell(
-            onTap: () => context.go('/grades'),
+            onTap: () => context.push('/new-grades'),
             child: Padding(
               padding: const EdgeInsets.all(ChanelTheme.spacing4),
               child: Row(

@@ -21,7 +21,15 @@ class GradeCard extends StatelessWidget {
     this.palette,
   });
 
-  void _showGradeDetail(BuildContext context) {
+  void _showGradeDetail(BuildContext context) =>
+      showDetailSheet(context, grade, palette: palette);
+
+  /// Affiche la fiche détaillée d'une note (réutilisable hors de la carte)
+  static void showDetailSheet(
+    BuildContext context,
+    GradeModel grade, {
+    AppColorPalette? palette,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

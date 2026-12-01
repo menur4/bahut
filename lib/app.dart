@@ -4,6 +4,7 @@ import 'package:flutter_platform_widgets/flutter_platform_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/services/notification_service.dart';
 import 'core/services/quick_actions_service.dart';
 import 'core/services/system_integration_service.dart';
 import 'core/theme/app_themes.dart';
@@ -25,6 +26,7 @@ class CalculMoyenneApp extends ConsumerStatefulWidget {
 class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
     with WidgetsBindingObserver {
   bool _systemIntegrationSetup = false;
+  GoRouter? _router;
 
   @override
   void initState() {
@@ -56,6 +58,13 @@ class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
         }
       });
 
+      // Navigation depuis un tap sur une notification : on attend que
+      // l'utilisateur soit arrivé dans l'app (après login / biométrie)
+      NotificationService.tappedPayload.addListener(_handleNotificationTap);
+      _router = ref.read(appRouterProvider);
+      _router!.routerDelegate.addListener(_handleNotificationTap);
+      _handleNotificationTap();
+
       // Écouter les changements de données pour mettre à jour les widgets
       ref.listenManual(gradesStateProvider, (previous, next) {
         if (previous?.grades.length != next.grades.length ||
@@ -82,6 +91,31 @@ class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
     }
   }
 
+  /// Routes où l'utilisateur n'est pas encore « dans » l'app
+  static const _preAppRoutes = {'/loading', '/login', '/qcm', '/biometric', '/children'};
+
+  /// Ouvre l'écran correspondant à la notification tapée, dès que possible
+  void _handleNotificationTap() {
+    final payload = NotificationService.tappedPayload.value;
+    if (payload == null) return;
+
+    final router = ref.read(appRouterProvider);
+    final location = router.routerDelegate.currentConfiguration.uri.path;
+    if (location.isEmpty || _preAppRoutes.contains(location)) return;
+
+    final String? route = switch (payload) {
+      'grades' || 'good_grade' || 'average_drop' => '/new-grades',
+      _ when payload.startsWith('homework') || payload.startsWith('test') => '/homework',
+      _ => null,
+    };
+
+    NotificationService.tappedPayload.value = null;
+    if (route != null && location != route) {
+      // Différé : on peut être appelé pendant une notification du router
+      Future.microtask(() => router.push(route));
+    }
+  }
+
   /// Met à jour les intégrations système (widgets, Spotlight)
   Future<void> _updateSystemIntegrations() async {
     try {
@@ -95,6 +129,8 @@ class _CalculMoyenneAppState extends ConsumerState<CalculMoyenneApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    NotificationService.tappedPayload.removeListener(_handleNotificationTap);
+    _router?.routerDelegate.removeListener(_handleNotificationTap);
     super.dispose();
   }
 
