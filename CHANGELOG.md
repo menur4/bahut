@@ -1,5 +1,15 @@
 # Changelog — Bahut
 
+## [1.6.1] — 2026-12-01
+
+### Nouveautés
+- 💾 Sauvegarde automatique Android : badges (et dates de déblocage), objectif de moyenne, réglages et historique des notes sont restaurés après une réinstallation ou sur un nouveau téléphone (sauvegarde Google du téléphone activée)
+
+### Corrections
+- 🔒 Les identifiants et jetons ne sont plus inclus dans la sauvegarde Android (illisibles après restauration, sources d'erreurs) : il suffit de se reconnecter après une réinstallation
+
+---
+
 ## [1.6.0] — 2026-12-01
 
 ### Nouveautés

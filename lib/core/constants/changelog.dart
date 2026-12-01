@@ -14,6 +14,14 @@ class ChangelogEntry {
 /// Historique des versions de Bahut
 const List<ChangelogEntry> appChangelog = [
   ChangelogEntry(
+    version: '1.6.1',
+    date: 'Décembre 2026',
+    changes: [
+      'Vos badges, objectifs et réglages sont sauvegardés avec la sauvegarde Google du téléphone et restaurés après une réinstallation',
+      'Après une réinstallation, il suffit de se reconnecter',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.6.0',
     date: 'Décembre 2026',
     changes: [
