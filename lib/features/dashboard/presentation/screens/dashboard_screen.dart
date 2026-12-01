@@ -10,6 +10,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../shared/widgets/flip_card.dart';
 import '../../../../shared/widgets/loading_screen.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/providers/child_photo_provider.dart';
 import '../../../grades/data/models/grade_model.dart';
 import '../../../grades/presentation/providers/grades_provider.dart';
 import '../../../new_grades/presentation/providers/new_grades_provider.dart';
@@ -116,12 +117,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       );
     }
 
-    // Prénom de l'élève
-    final childName = authState.children
-            .where((c) => c.id == authState.selectedChildId)
-            .firstOrNull
-            ?.prenom ??
-        'Élève';
+    // Élève sélectionné (repli sur l'enfant unique, comme les autres écrans)
+    final selectedChild = authState.selectedChild;
+    final childName = selectedChild?.prenom ?? 'Élève';
 
     // Moyenne générale et objectif (synchronisé avec la section Stats)
     final average = gradesState.generalAverage;
@@ -144,9 +142,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final absences = vieScolaireState.data?.absences.length ?? 0;
     final retards = vieScolaireState.data?.retards.length ?? 0;
 
-    final selectedChild = authState.children
-        .where((c) => c.id == authState.selectedChildId)
-        .firstOrNull;
+    final childPhoto = selectedChild == null
+        ? null
+        : ref.watch(childPhotoProvider(selectedChild)).valueOrNull;
     final unreadGrades = ref.watch(unreadGradesCountProvider);
 
     // Fond transparent : le dégradé est peint par MainScaffold
@@ -166,6 +164,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               DashboardHeader(
                 firstName: childName,
                 subtitle: selectedChild?.classe,
+                photo: childPhoto,
                 unreadGrades: unreadGrades,
                 palette: palette,
                 onNotifications: () => context.push('/new-grades'),

@@ -222,11 +222,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       final currentUsername = await _secureStorage.read(key: AppConstants.secureStorageCurrentUsername);
 
+      // Réparation : les versions ≤ 1.5.2 n'enregistraient pas l'enfant
+      // auto-sélectionné (compte à un seul enfant). Sans lui, le dashboard
+      // affichait « Élève » et la synchro en arrière-plan ne trouvait aucun élève.
+      var selectedId = selectedChildId != null ? int.tryParse(selectedChildId) : null;
+      if (selectedId != null && !children.any((c) => c.id == selectedId)) {
+        selectedId = null;
+      }
+      if (selectedId == null && children.length == 1) {
+        selectedId = children.first.id;
+        await _secureStorage.write(
+          key: AppConstants.secureStorageSelectedChild,
+          value: selectedId.toString(),
+        );
+        debugPrint('[AUTH] Enfant unique enregistré comme sélectionné');
+      }
+
       final isAuthenticated = token != null && token.isNotEmpty;
       state = state.copyWith(
         isAuthenticated: isAuthenticated,
         biometricEnabled: biometricEnabled,
-        selectedChildId: selectedChildId != null ? int.tryParse(selectedChildId) : null,
+        selectedChildId: selectedId,
         children: children,
         isInitializing: false,
         isPostAuthLoading: isAuthenticated,
@@ -659,6 +675,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (selectedChildId == null && children.length == 1) {
       selectedChildId = children.first.id;
       debugPrint('[AUTH] Auto-sélection enfant unique: $selectedChildId');
+    }
+
+    // Enregistrer la sélection : utilisée au redémarrage (dashboard) et par la
+    // synchronisation en arrière-plan
+    if (selectedChildId != null) {
+      await _secureStorage.write(
+        key: AppConstants.secureStorageSelectedChild,
+        value: selectedChildId.toString(),
+      );
     }
 
     debugPrint('[AUTH] selectedChildId final: $selectedChildId');

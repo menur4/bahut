@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_themes.dart';
@@ -8,6 +9,9 @@ import '../../../../shared/widgets/soft_ui.dart';
 class DashboardHeader extends StatelessWidget {
   final String firstName;
   final String? subtitle;
+
+  /// Photo de l'élève (null = initiale)
+  final Uint8List? photo;
   final int unreadGrades;
   final AppColorPalette palette;
   final VoidCallback onNotifications;
@@ -17,6 +21,7 @@ class DashboardHeader extends StatelessWidget {
     super.key,
     required this.firstName,
     required this.subtitle,
+    this.photo,
     required this.unreadGrades,
     required this.palette,
     required this.onNotifications,
@@ -30,23 +35,37 @@ class DashboardHeader extends StatelessWidget {
 
     return Row(
       children: [
-        // Avatar : initiale sur fond sauge clair
-        Container(
-          width: 52,
-          height: 52,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: palette.primaryLight.withValues(alpha: 0.35),
-            border: Border.all(color: palette.backgroundCard, width: 2.5),
-          ),
-          child: Text(
-            initial,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: palette.primaryDark,
+        // Avatar : photo de l'élève, ou initiale sur fond sauge clair
+        Semantics(
+          image: true,
+          label: 'Photo de $name',
+          child: Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: palette.primaryLight.withValues(alpha: 0.35),
+              border: Border.all(color: palette.backgroundCard, width: 2.5),
+              image: photo != null
+                  ? DecorationImage(
+                      image: MemoryImage(photo!),
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                    )
+                  : null,
             ),
+            child: photo == null
+                ? Text(
+                    initial,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: palette.primaryDark,
+                    ),
+                  )
+                : null,
           ),
         ),
         const SizedBox(width: 12),

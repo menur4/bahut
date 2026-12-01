@@ -174,6 +174,21 @@ Future<String?> _reloginInBackground(
   return null;
 }
 
+/// Repli si aucun élève n'est enregistré comme sélectionné : l'identifiant
+/// de l'enfant unique du cache (comptes à un seul enfant, versions ≤ 1.5.2)
+int? _singleCachedChildId(SharedPreferences prefs) {
+  final json = prefs.getString(AppConstants.prefChildrenCache);
+  if (json == null) return null;
+  try {
+    final list = jsonDecode(json) as List;
+    if (list.length != 1) return null;
+    final id = (list.first as Map<String, dynamic>)['id'];
+    return id is int ? id : int.tryParse('$id');
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Vérifie les nouvelles notes directement depuis la tâche en arrière-plan.
 /// Retourne un message de statut lisible (diagnostic).
 Future<String> _checkNewGradesInBackground(SharedPreferences prefs) async {
@@ -181,7 +196,8 @@ Future<String> _checkNewGradesInBackground(SharedPreferences prefs) async {
 
   final childIdStr =
       await secureStorage.read(key: AppConstants.secureStorageSelectedChild);
-  final childId = int.tryParse(childIdStr ?? '');
+  final childId =
+      int.tryParse(childIdStr ?? '') ?? _singleCachedChildId(prefs);
   if (childId == null) {
     return 'Aucun élève sélectionné';
   }
