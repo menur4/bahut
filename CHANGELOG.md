@@ -1,5 +1,12 @@
 # Changelog — Bahut
 
+## [1.5.1] — 2026-12-01
+
+### Publication
+- 📦 Version technique pour le Play Store : nouveau numéro de build (11), contenu fonctionnel identique à la 1.5.0 (écran « Nouvelles notes », notifications en arrière-plan)
+
+---
+
 ## [1.5.0] — 2026-12-01
 
 ### Nouveautés
