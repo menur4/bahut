@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Permission pour accéder à internet -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Permission pour l'authentification biométrique -->
@@ -12,6 +13,12 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Vibration pour les notifications -->
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Ajoutées par open_filex mais inutiles : les pièces jointes sont dans le
+         cache de l'app (pas d'accès aux médias de l'utilisateur) -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
 
     <application
         android:label="Bahut"

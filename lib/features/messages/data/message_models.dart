@@ -40,12 +40,19 @@ class MessageAttachment {
   final int id;
   final String name;
 
-  const MessageAttachment({required this.id, required this.name});
+  /// Type École Directe du fichier (`leTypeDeFichier`), en général PIECE_JOINTE
+  final String type;
 
-  factory MessageAttachment.fromJson(Map<String, dynamic> json) => MessageAttachment(
-        id: (json['id'] as num?)?.toInt() ?? 0,
-        name: (json['libelle'] ?? json['name'] ?? json['nom'] ?? 'Pièce jointe').toString(),
-      );
+  const MessageAttachment({required this.id, required this.name, this.type = 'PIECE_JOINTE'});
+
+  factory MessageAttachment.fromJson(Map<String, dynamic> json) {
+    final type = (json['type'] as String?)?.trim() ?? '';
+    return MessageAttachment(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: (json['libelle'] ?? json['name'] ?? json['nom'] ?? 'Pièce jointe').toString(),
+      type: type.isEmpty ? 'PIECE_JOINTE' : type,
+    );
+  }
 }
 
 /// Message reçu (résumé de la liste)

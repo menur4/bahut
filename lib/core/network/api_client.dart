@@ -414,6 +414,69 @@ class ApiClient {
     }
   }
 
+  /// Télécharge un fichier (POST format École Directe, réponse binaire).
+  ///
+  /// École Directe renvoie du JSON quand il refuse (session expirée, fichier
+  /// introuvable) : dans ce cas on lève l'exception correspondante.
+  Future<Uint8List> download(
+    String endpoint, {
+    Map<String, dynamic>? data,
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    try {
+      debugPrint('[API] DOWNLOAD $endpoint');
+      final response = await _dio.post<List<int>>(
+        endpoint,
+        data: 'data=${jsonEncode(data ?? {})}',
+        queryParameters: queryParameters,
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          responseType: ResponseType.bytes,
+          receiveTimeout: const Duration(minutes: 2),
+        ),
+      );
+      final bytes = Uint8List.fromList(response.data ?? const []);
+      final contentType = response.headers.value('content-type') ?? '';
+      final looksJson = contentType.contains('json') ||
+          (bytes.isNotEmpty && bytes.length < 4096 && bytes.first == 0x7B /* { */);
+      if (looksJson) {
+        Map<String, dynamic>? json;
+        try {
+          json = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+        } catch (_) {}
+        if (json != null) {
+          final code = json['code'] as int?;
+          final message = (json['message'] as String?) ?? '';
+          if (code == 520 || code == 525) {
+            throw AuthException(
+              message: message.isEmpty ? 'Session expirée' : message,
+              isTokenExpired: true,
+            );
+          }
+          throw ServerException(
+            message: message.isEmpty ? 'Fichier indisponible (code $code)' : message,
+            statusCode: code,
+          );
+        }
+      }
+      if (bytes.isEmpty) {
+        throw const ServerException(message: 'Fichier vide');
+      }
+      return bytes;
+    } on DioException catch (e) {
+      debugPrint('[API] DioException: ${e.type} - ${e.message}');
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        throw const NetworkException();
+      }
+      throw ServerException(
+        message: e.message ?? 'Erreur serveur',
+        statusCode: e.response?.statusCode,
+      );
+    }
+  }
+
   /// Effectue une requête GET authentifiée
   Future<Map<String, dynamic>> get(
     String endpoint, {

@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/message_models.dart';
@@ -98,6 +102,30 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
 
   MessagesRepository get _repo => MessagesRepository(_ref.read(apiClientProvider));
 
+  /// Exécute un appel ; si la session a expiré (520/525, p. ex. après une
+  /// reconnexion de la synchro en arrière-plan), se reconnecte une fois et réessaie.
+  Future<T> _withReauth<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on AuthException catch (e) {
+      if (!e.isTokenExpired) rethrow;
+      debugPrint('[MESSAGES] Session expirée, reconnexion…');
+      final ok = await _ref.read(authStateProvider.notifier).refreshToken();
+      if (!ok) rethrow;
+      return await call();
+    }
+  }
+
+  static String _errorText(Object e) {
+    if (e is MessagesException) return e.message;
+    if (e is NetworkException) return e.message;
+    if (e is AuthException) {
+      return e.isTokenExpired ? 'Session expirée, veuillez vous reconnecter' : e.message;
+    }
+    if (e is ServerException) return 'Serveur École Directe injoignable';
+    return 'Messagerie indisponible';
+  }
+
   /// Boîtes du compte : famille + élève pour un parent, la sienne pour un élève
   Future<List<Mailbox>> _resolveMailboxes() async {
     final auth = _ref.read(authStateProvider);
@@ -144,15 +172,23 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
       final unread = <String, int>{};
       final total = <String, int>{};
       final pages = <String, int>{};
+      // Une boîte en erreur (famille ou élève) ne bloque pas les autres
+      Object? firstError;
       for (final box in boxes) {
-        final page = await _repo.fetchReceived(box, perPage: _perPage);
-        messages[box.key] = page.messages;
-        unread[box.key] = page.unreadCount;
-        total[box.key] = page.totalCount;
-        pages[box.key] = 1;
-        // Affichés dans l'app : ne plus les notifier en arrière-plan
-        await MessagesLocalStore.addSeen(prefs, box, page.messages.map((m) => m.id));
+        try {
+          final page = await _withReauth(() => _repo.fetchReceived(box, perPage: _perPage));
+          messages[box.key] = page.messages;
+          unread[box.key] = page.unreadCount;
+          total[box.key] = page.totalCount;
+          pages[box.key] = 1;
+          // Affichés dans l'app : ne plus les notifier en arrière-plan
+          await MessagesLocalStore.addSeen(prefs, box, page.messages.map((m) => m.id));
+        } catch (e) {
+          debugPrint('[MESSAGES] Boîte ${box.key} en erreur: $e');
+          firstError ??= e;
+        }
       }
+      if (firstError != null && messages.isEmpty) throw firstError;
       if (!mounted) return;
       state = state.copyWith(
         mailboxes: boxes,
@@ -168,7 +204,7 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: e is MessagesException ? e.message : 'Messagerie indisponible',
+        errorMessage: _errorText(e),
       );
     }
   }
@@ -182,7 +218,8 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
     state = state.copyWith(isLoadingMore: true);
     try {
       final pageIndex = state.loadedPages[box.key] ?? 1;
-      final page = await _repo.fetchReceived(box, page: pageIndex, perPage: _perPage);
+      final page = await _withReauth(
+          () => _repo.fetchReceived(box, page: pageIndex, perPage: _perPage));
       if (!mounted) return;
       final existing = state.messages[box.key] ?? const [];
       final ids = existing.map((m) => m.id).toSet();
@@ -203,7 +240,7 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
   Future<String> openMessage(Mailbox box, MessageSummary message) async {
     final cacheKey = '${box.key}/${message.id}';
     final content = _contentCache[cacheKey] ??
-        await _repo.fetchContent(box, message.id);
+        await _withReauth<String>(() => _repo.fetchContent(box, message.id));
     _contentCache[cacheKey] = content;
     if (!message.read && mounted) {
       final list = state.messages[box.key] ?? const [];
@@ -220,4 +257,19 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
     }
     return content;
   }
+
+  /// Télécharge une pièce jointe dans le cache de l'app et renvoie le fichier
+  /// (réutilisé s'il a déjà été téléchargé)
+  Future<File> downloadAttachment(MessageAttachment file) async {
+    final dir = Directory('${(await getTemporaryDirectory()).path}/pieces_jointes/${file.id}');
+    final safeName = file.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
+    final target = File('${dir.path}/${safeName.isEmpty ? 'piece_jointe' : safeName}');
+    if (await target.exists() && await target.length() > 0) return target;
+
+    final bytes = await _withReauth(() => _repo.downloadAttachment(file));
+    await dir.create(recursive: true);
+    return target.writeAsBytes(bytes, flush: true);
+  }
+
+  static String attachmentErrorText(Object e) => _errorText(e);
 }

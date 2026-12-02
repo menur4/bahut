@@ -73,6 +73,7 @@ dependencies:
   flutter_widget_from_html_core: ^0.17.4
   url_launcher: ^6.3.2
   native_dio_adapter: ^1.8.0
+  open_filex: ^5.0.0
 
 dev_dependencies:
   flutter_test:

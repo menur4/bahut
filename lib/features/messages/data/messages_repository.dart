@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/constants/api_constants.dart';
 import '../../../core/network/api_client.dart';
 import 'message_models.dart';
@@ -81,6 +83,22 @@ class MessagesRepository {
     _ensureOk(response);
     final data = response['data'] as Map<String, dynamic>? ?? const {};
     return decodeMessageContent(data['content'] as String?);
+  }
+
+  /// Contenu brut d'une pièce jointe
+  Future<Uint8List> downloadAttachment(MessageAttachment file, {DateTime? now}) {
+    final year = schoolYearFor(now ?? DateTime.now());
+    return api.download(
+      '/v3/telechargement.awp',
+      data: {'forceDownload': 0, 'archive': false, 'anneeArchive': year},
+      queryParameters: {
+        'verbe': 'get',
+        'fichierId': '${file.id}',
+        'leTypeDeFichier': file.type,
+        'anneeMessages': year,
+        'v': ApiConstants.apiVersionNumber,
+      },
+    );
   }
 
   void _ensureOk(Map<String, dynamic> response) {
