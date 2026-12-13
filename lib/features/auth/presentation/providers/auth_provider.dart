@@ -321,6 +321,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
         isLoading: silent ? state.isLoading : false,
         errorMessage: 'Pas de connexion internet',
       );
+    } on ServerException catch (e) {
+      debugPrint('[AUTH] ServerException: $e');
+      state = state.copyWith(
+        isLoading: silent ? state.isLoading : false,
+        errorMessage: e.message,
+      );
     } catch (e, stackTrace) {
       debugPrint('[AUTH] Exception inattendue: $e');
       debugPrint('[AUTH] StackTrace: $stackTrace');
