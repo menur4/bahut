@@ -132,10 +132,13 @@ class ApiClient {
     }
     final status = e.response?.statusCode;
     if (status == 403 || status == 429) {
+      final detail = _responseSnippet(e.response?.data);
+      debugPrint('[API] Réponse $status du GTK: $detail');
       return ServerException(
         message: 'École Directe a refusé la connexion (code $status). '
             'Réessayez dans quelques minutes, ou changez de réseau '
-            '(Wi-Fi / données mobiles).',
+            '(Wi-Fi / données mobiles).'
+            '${detail.isEmpty ? '' : '\nRéponse du serveur : $detail'}',
         statusCode: status,
       );
     }
@@ -144,6 +147,18 @@ class ApiClient {
           '${status != null ? ' (code $status)' : ''}.',
       statusCode: status,
     );
+  }
+
+  /// Extrait court et lisible du corps d'une réponse d'erreur (diagnostic).
+  /// La réponse au GTK ne contient aucun identifiant : sans risque à afficher.
+  String _responseSnippet(Object? data) {
+    if (data == null) return '';
+    final raw = data is String ? data : data.toString();
+    final text = raw
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return text.length > 160 ? '${text.substring(0, 160)}…' : text;
   }
 
   Future<void> _fetchGtkOnce() async {
