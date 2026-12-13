@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../grades/data/models/grade_model.dart';
 import '../../../grades/presentation/providers/grades_provider.dart';
+import '../../../statistics/domain/services/statistics_service.dart';
 import '../../../statistics/presentation/providers/goals_provider.dart';
 import '../../../statistics/presentation/providers/statistics_provider.dart';
 import '../../domain/models/badge_model.dart';
@@ -69,13 +70,18 @@ final badgesProvider = StateNotifierProvider<BadgesNotifier, BadgesState>((ref) 
   return BadgesNotifier(ref);
 });
 
-/// Provider pour le contexte des badges (recalculé automatiquement)
-final badgeContextProvider = Provider<BadgeContext>((ref) {
-  final gradesState = ref.watch(gradesStateProvider);
-  final stats = ref.watch(globalStatsProvider);
-  final goalsState = ref.watch(goalsProvider);
-  final badgesState = ref.watch(badgesProvider);
-
+/// Contexte d'évaluation des badges.
+///
+/// Fonction pure (et non provider) : `daysWithApp` vient de l'état des badges
+/// lui-même. Un provider qui surveillerait `badgesProvider` tout en étant lu
+/// par `BadgesNotifier` créerait une dépendance circulaire
+/// (CircularDependencyError en debug, badges jamais vérifiés).
+BadgeContext buildBadgeContext({
+  required GradesState gradesState,
+  required GlobalStats stats,
+  required GoalsState goalsState,
+  required int daysWithApp,
+}) {
   // Matières
   int subjectsAbove15 = 0;
   int subjectsAbove18 = 0;
@@ -96,7 +102,7 @@ final badgeContextProvider = Provider<BadgeContext>((ref) {
     totalGrades: countValidGrades(gradesState.grades),
     generalAverage: stats.generalAverage > 0 ? stats.generalAverage : null,
     consecutiveGoodGrades: calculateMaxStreak(gradesState.grades),
-    daysWithApp: badgesState.daysWithApp,
+    daysWithApp: daysWithApp,
     subjectsAbove15: subjectsAbove15,
     subjectsAbove18: subjectsAbove18,
     bestGrade: calculateBestGrade(gradesState.grades),
@@ -107,7 +113,7 @@ final badgeContextProvider = Provider<BadgeContext>((ref) {
     subjectAverages: subjectAverages,
     improvement30Days: calculateImprovement30Days(gradesState.grades, DateTime.now()),
   );
-});
+}
 
 /// Notifier pour gérer les badges
 class BadgesNotifier extends StateNotifier<BadgesState> {
@@ -235,7 +241,12 @@ class BadgesNotifier extends StateNotifier<BadgesState> {
   void checkAndUnlockBadges() {
     if (!_badgesInitialized || state.isLoading) return;
 
-    final context = _ref.read(badgeContextProvider);
+    final context = buildBadgeContext(
+      gradesState: _ref.read(gradesStateProvider),
+      stats: _ref.read(globalStatsProvider),
+      goalsState: _ref.read(goalsProvider),
+      daysWithApp: state.daysWithApp,
+    );
     final newlyUnlocked = <String>[];
 
     for (final badge in BadgeDefinitions.all) {

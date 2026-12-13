@@ -212,7 +212,7 @@ Minimal coverage. Only `test/widget_test.dart` exists. `mocktail` is available f
 
 ### Badges — `features/gamification/presentation/providers/badges_provider.dart`
 - **Bug corrigé** : `break` remplacé par suppression du check sur `dateTime == null` — une note sans date ne coupait plus le comptage des notes consécutives
-- **Tri corrigé** : tri par `dateSaisie` + `id` au lieu de `dateTime` seul, dans `badgeContextProvider` et `_updateConsecutiveGrades`
+- **Tri corrigé** : tri par `dateSaisie` + `id` au lieu de `dateTime` seul, dans `buildBadgeContext` (ex-`badgeContextProvider`, supprimé : dépendance circulaire) et `_updateConsecutiveGrades`
 - Ces corrections débloquent les badges de régularité (`streak_3`, `streak_5`, `streak_10`) qui ne se validaient pas malgré 20+ notes ≥12 consécutives
 
 ---
