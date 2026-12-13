@@ -72,6 +72,7 @@ dependencies:
   package_info_plus: ^9.0.0
   flutter_widget_from_html_core: ^0.17.4
   url_launcher: ^6.3.2
+  native_dio_adapter: ^1.8.0
 
 dev_dependencies:
   flutter_test:

@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../constants/api_constants.dart';
 import '../constants/app_constants.dart';
 import '../errors/exceptions.dart';
+import 'platform_http_adapter.dart';
 
 /// Provider pour le client API
 final apiClientProvider = Provider<ApiClient>((ref) {
@@ -46,6 +47,12 @@ class ApiClient {
       ),
     );
 
+    // Pile HTTP native sur Android (voir platform_http_adapter.dart)
+    final adapter = createPlatformHttpAdapter();
+    if (adapter != null) {
+      _dio.httpClientAdapter = adapter;
+    }
+
     // CookieManager : le navigateur bloque le header Cookie cross-origin,
     // donc inutile sur web (le Worker gère la conversion X-Gtk → Cookie)
     if (!kIsWeb) {
@@ -68,6 +75,10 @@ class ApiClient {
           if (_gtkValue != null && options.path.contains('login')) {
             options.headers['X-Gtk'] = _gtkValue;
           }
+
+          // Retirer les en-têtes nuls (ex. `X-Gtk: null`, `cookie: null`) :
+          // l'adaptateur natif les enverrait sous forme de texte "null"
+          options.headers.removeWhere((_, v) => v == null);
 
           handler.next(options);
         },
@@ -109,6 +120,7 @@ class ApiClient {
       await _fetchGtkOnce();
     } on DioException catch (e) {
       final status = e.response?.statusCode;
+      _logGtkError(e);
       if (status == 403 || status == 429) {
         debugPrint('[API] GTK refusé ($status), nouvelle tentative...');
         await Future<void>.delayed(const Duration(milliseconds: 1500));
@@ -116,11 +128,26 @@ class ApiClient {
           await _fetchGtkOnce();
           return;
         } on DioException catch (retryError) {
+          _logGtkError(retryError);
           throw _gtkException(retryError);
         }
       }
       throw _gtkException(e);
     }
+  }
+
+  /// Diagnostic : statut, en-têtes et début du corps de la réponse refusée
+  void _logGtkError(DioException e) {
+    final r = e.response;
+    debugPrint('[API] GTK erreur: type=${e.type} status=${r?.statusCode}');
+    if (r == null) {
+      debugPrint('[API] GTK erreur sans réponse: ${e.error}');
+      return;
+    }
+    debugPrint('[API] GTK en-têtes: ${r.headers.map}');
+    final body = r.data?.toString() ?? '';
+    debugPrint('[API] GTK corps: '
+        '${body.length > 800 ? body.substring(0, 800) : body}');
   }
 
   /// Convertit une erreur Dio du flux GTK en exception applicative lisible
