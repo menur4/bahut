@@ -38,6 +38,7 @@ class ApiClient {
         headers: {
           'User-Agent': ApiConstants.userAgent,
           'Accept': 'application/json, text/plain, */*',
+          'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.8',
           // Sur web, Origin/Referer sont gérés par le Worker
           if (!kIsWeb) 'Origin': 'https://www.ecoledirecte.com',
           if (!kIsWeb) 'Referer': 'https://www.ecoledirecte.com/',
@@ -100,8 +101,52 @@ class ApiClient {
     );
   }
 
-  /// Obtient le cookie GTK nécessaire pour l'authentification
+  /// Obtient le cookie GTK nécessaire pour l'authentification.
+  /// Un 403/429 est parfois transitoire côté École Directe : une seule
+  /// nouvelle tentative après une courte pause, puis erreur explicite.
   Future<void> fetchGtk() async {
+    try {
+      await _fetchGtkOnce();
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == 403 || status == 429) {
+        debugPrint('[API] GTK refusé ($status), nouvelle tentative...');
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        try {
+          await _fetchGtkOnce();
+          return;
+        } on DioException catch (retryError) {
+          throw _gtkException(retryError);
+        }
+      }
+      throw _gtkException(e);
+    }
+  }
+
+  /// Convertit une erreur Dio du flux GTK en exception applicative lisible
+  Exception _gtkException(DioException e) {
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.connectionError) {
+      return const NetworkException();
+    }
+    final status = e.response?.statusCode;
+    if (status == 403 || status == 429) {
+      return ServerException(
+        message: 'École Directe a refusé la connexion (code $status). '
+            'Réessayez dans quelques minutes, ou changez de réseau '
+            '(Wi-Fi / données mobiles).',
+        statusCode: status,
+      );
+    }
+    return ServerException(
+      message: 'École Directe est momentanément indisponible'
+          '${status != null ? ' (code $status)' : ''}.',
+      statusCode: status,
+    );
+  }
+
+  Future<void> _fetchGtkOnce() async {
     debugPrint('[API] Fetching GTK cookie...');
 
     _gtkValue = null;
