@@ -5,7 +5,7 @@
 **Bahut** is a Flutter mobile app that connects to the **École Directe** API (French education platform) to let students visualize their grades, schedule, homework, and school behavior.
 
 - **Package:** `com.frhamon.calcul_moyenne`
-- **Version:** 1.7.0+15
+- **Version:** 1.7.1+16
 - **Platforms:** iOS 14+, Android SDK 21+, Web, macOS, Linux, Windows
 - **Language:** French throughout (UI strings, comments, commit messages)
 - **Dart SDK:** ^3.10.7
@@ -184,8 +184,9 @@ Minimal coverage. Only `test/widget_test.dart` exists. `mocktail` is available f
 
 ---
 
-## Recent History (as of v1.7.0)
+## Recent History (as of v1.7.1)
 
+- v1.7.1 — Fix 403 au login Android (Dio via Cronet / native_dio_adapter : le filtre HAProxy d'École Directe bloque la pile HTTP de Dart), pièces jointes des messages (open_filex), reconnexion messagerie si session expirée, projection de moyenne « façon seconde » (bascule Collège / Seconde sur l'accueil, coefficients réglables)
 - v1.7.0 — Messagerie (lecture, boîtes famille + élève, HTML, notifications arrière-plan), onglet Agenda (Cours + Devoirs), barre Accueil · Notes · Agenda · Messages · Profil
 - v1.6.1 — Sauvegarde automatique Android (règles : uniquement FlutterSharedPreferences, jamais le stockage chiffré), testée en désinstallation/réinstallation
 - v1.6.0 — Refonte UI « Sauge » (Urbanist, nav flottante, tous les écrans), rappels devoirs/contrôles, cn/cv par compte conservés à la déconnexion, fix moyennes de classe non publiées, fix élève unique non enregistré, fix blocage biométrie, logs coupés en release

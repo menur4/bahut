@@ -1,5 +1,18 @@
 # Changelog — Bahut
 
+## [1.7.1] — 2026-12-13
+
+### Nouveautés
+- 🎓 Projection « façon seconde » : sur la carte moyenne de l'accueil, une bascule Collège / Seconde recalcule la moyenne (chiffre, courbe et tendance) avec des coefficients de seconde générale. Par défaut, chaque matière compte selon ses heures de cours en seconde (français et maths 4, histoire-géo, physique-chimie et LV A 3, LV B 2,5, EPS 2, SVT 1,5, EMC 0,5, autres 1) ; coefficients réglables matière par matière
+- 📎 Pièces jointes des messages ouvertes directement dans l'application
+
+### Corrections
+- 🐛 Connexion impossible sur Android (« École Directe a refusé la connexion », erreur 403) : l'application passe désormais par la pile réseau native du téléphone
+- 🐛 « Messagerie indisponible » après une reconnexion en arrière-plan : reconnexion automatique puis nouvel essai ; une boîte en erreur ne bloque plus l'autre
+- 🐛 Messages d'erreur de connexion plus explicites
+
+---
+
 ## [1.7.0] — 2026-12-01
 
 ### Nouveautés
