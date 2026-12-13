@@ -18,7 +18,13 @@ class AveragePoint {
 /// vaut la moyenne générale connue à la fin de la semaine (date de saisie
 /// de la note, à défaut date du devoir). Les notes sans date sont comptées
 /// à partir du dernier point, pour qu'il corresponde au chiffre affiché.
-List<AveragePoint> averageEvolution(List<GradeModel> grades) {
+///
+/// [subjectWeight] : coefficient de chaque matière (par codeMatiere), voir
+/// [generalAverageOf].
+List<AveragePoint> averageEvolution(
+  List<GradeModel> grades, {
+  double Function(String codeMatiere)? subjectWeight,
+}) {
   final valid = grades.where((g) => g.isValidForCalculation).toList();
   if (valid.isEmpty) return const [];
 
@@ -42,34 +48,42 @@ List<AveragePoint> averageEvolution(List<GradeModel> grades) {
       if (d == null) return isLast;
       return !d.isAfter(end);
     }).toList();
-    final avg = generalAverageOf(known);
+    final avg = generalAverageOf(known, subjectWeight: subjectWeight);
     if (avg != null) points.add(AveragePoint(end, avg));
   }
   return points;
 }
 
-/// Moyenne générale = moyenne des moyennes pondérées par matière
-double? generalAverageOf(List<GradeModel> grades) {
+/// Moyenne générale = moyenne des moyennes pondérées par matière.
+///
+/// Sans [subjectWeight], toutes les matières pèsent autant (calcul affiché
+/// par défaut). Avec, chaque moyenne de matière est pondérée par
+/// `subjectWeight(codeMatiere)` ; un poids nul ou négatif exclut la matière.
+double? generalAverageOf(
+  List<GradeModel> grades, {
+  double Function(String codeMatiere)? subjectWeight,
+}) {
   final bySubject = <String, List<GradeModel>>{};
   for (final g in grades) {
     if (!g.isValidForCalculation) continue;
     bySubject.putIfAbsent(g.codeMatiere, () => []).add(g);
   }
   var sum = 0.0;
-  var count = 0;
-  for (final subjectGrades in bySubject.values) {
+  var totalWeight = 0.0;
+  for (final entry in bySubject.entries) {
     var weighted = 0.0;
     var coefs = 0.0;
-    for (final g in subjectGrades) {
+    for (final g in entry.value) {
       weighted += g.valeurSur20! * g.coefDouble;
       coefs += g.coefDouble;
     }
-    if (coefs > 0) {
-      sum += weighted / coefs;
-      count++;
-    }
+    if (coefs <= 0) continue;
+    final weight = subjectWeight?.call(entry.key) ?? 1.0;
+    if (weight <= 0) continue;
+    sum += weight * weighted / coefs;
+    totalWeight += weight;
   }
-  return count == 0 ? null : sum / count;
+  return totalWeight == 0 ? null : sum / totalWeight;
 }
 
 /// Variation de la moyenne sur ~30 jours (ou depuis le premier point si la

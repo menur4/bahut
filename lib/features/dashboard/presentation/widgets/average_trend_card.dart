@@ -4,13 +4,15 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_themes.dart';
 import '../../../../core/theme/chanel_theme.dart';
+import '../../../grades/presentation/providers/lycee_average_provider.dart';
 import '../../domain/average_evolution.dart';
 
 /// Carte « Moyenne générale » du dashboard : chiffre, tendance sur 30 jours
 /// et courbe d'évolution dans le trimestre.
 ///
 /// Swipe horizontal pour changer de trimestre ; tap sur l'objectif pour le
-/// définir.
+/// définir. Bascule Collège / Seconde : projection de la moyenne avec les
+/// coefficients « façon seconde ».
 class AverageTrendCard extends StatelessWidget {
   final double? average;
   final String? periodName;
@@ -22,6 +24,9 @@ class AverageTrendCard extends StatelessWidget {
   final VoidCallback? onNextPeriod;
   final int? periodIndex;
   final int periodCount;
+  final AverageMode mode;
+  final ValueChanged<AverageMode> onModeChanged;
+  final VoidCallback onEditCoefficients;
 
   const AverageTrendCard({
     super.key,
@@ -35,6 +40,9 @@ class AverageTrendCard extends StatelessWidget {
     this.onNextPeriod,
     this.periodIndex,
     this.periodCount = 0,
+    required this.mode,
+    required this.onModeChanged,
+    required this.onEditCoefficients,
   });
 
   static String _fmt(double v, {int digits = 2}) =>
@@ -76,9 +84,12 @@ class AverageTrendCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    periodName != null
-                        ? 'Moyenne générale · $periodName'
-                        : 'Moyenne générale',
+                    [
+                      mode == AverageMode.seconde
+                          ? 'Projection seconde'
+                          : 'Moyenne générale',
+                      ?periodName,
+                    ].join(' · '),
                     style: TextStyle(
                       fontSize: 14,
                       color: palette.textSecondary,
@@ -126,7 +137,35 @@ class AverageTrendCard extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: ChanelTheme.spacing4),
+            const SizedBox(height: ChanelTheme.spacing2),
+
+            // Bascule Collège / Seconde (+ accès aux coefficients)
+            Row(
+              children: [
+                _ModeToggle(
+                  mode: mode,
+                  onChanged: onModeChanged,
+                  palette: palette,
+                ),
+                const Spacer(),
+                if (mode == AverageMode.seconde)
+                  TextButton.icon(
+                    onPressed: onEditCoefficients,
+                    icon: const Icon(Icons.tune_rounded, size: 16),
+                    label: const Text('Coefficients'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: palette.primary,
+                      minimumSize: const Size(44, 44),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+
+            const SizedBox(height: ChanelTheme.spacing2),
 
             // Courbe
             SizedBox(
@@ -175,6 +214,74 @@ class AverageTrendCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Bascule compacte « Collège | Seconde »
+class _ModeToggle extends StatelessWidget {
+  final AverageMode mode;
+  final ValueChanged<AverageMode> onChanged;
+  final AppColorPalette palette;
+
+  const _ModeToggle({
+    required this.mode,
+    required this.onChanged,
+    required this.palette,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(AverageMode value, String label) {
+      final selected = mode == value;
+      return Semantics(
+        button: true,
+        selected: selected,
+        label: 'Moyenne $label',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onChanged(value),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: selected ? palette.primary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(ChanelTheme.radiusFull),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: selected
+                        ? palette.textInverse
+                        : palette.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      decoration: BoxDecoration(
+        color: palette.textPrimary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(ChanelTheme.radiusFull),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          option(AverageMode.college, 'Collège'),
+          option(AverageMode.seconde, 'Seconde'),
+        ],
       ),
     );
   }

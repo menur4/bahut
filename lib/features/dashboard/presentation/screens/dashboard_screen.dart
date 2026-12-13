@@ -17,6 +17,8 @@ import '../../../grades/presentation/providers/grades_provider.dart';
 import '../../../messages/presentation/providers/messages_provider.dart';
 import '../../../new_grades/presentation/providers/new_grades_provider.dart';
 import '../../domain/average_evolution.dart';
+import '../../../grades/presentation/providers/lycee_average_provider.dart';
+import '../widgets/lycee_coefficients_sheet.dart';
 import '../widgets/average_trend_card.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/quick_actions_grid.dart';
@@ -127,7 +129,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final childName = selectedChild?.prenom ?? 'Élève';
 
     // Moyenne générale et objectif (synchronisé avec la section Stats)
-    final average = gradesState.generalAverage;
+    // Collège : calcul habituel ; Seconde : coefficients « façon seconde »
+    final averageMode = ref.watch(averageModeProvider);
+    final lyceeWeight = averageMode == AverageMode.seconde
+        ? ref.watch(lyceeSubjectWeightProvider)
+        : null;
+    final average = lyceeWeight == null
+        ? gradesState.generalAverage
+        : generalAverageOf(
+            gradesState.filteredGrades,
+            subjectWeight: lyceeWeight,
+          );
     final goalsState = ref.watch(goalsProvider);
     final goal = goalsState.generalGoal?.targetAverage;
 
@@ -182,7 +194,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 average: average,
                 periodName: periodName,
                 goal: goal,
-                evolution: averageEvolution(gradesState.filteredGrades),
+                evolution: averageEvolution(
+                  gradesState.filteredGrades,
+                  subjectWeight: lyceeWeight,
+                ),
+                mode: averageMode,
+                onModeChanged: (mode) =>
+                    ref.read(averageModeProvider.notifier).setMode(mode),
+                onEditCoefficients: () =>
+                    showLyceeCoefficientsSheet(context, ref),
                 palette: palette,
                 onSetGoal: () => _showGoalDialog(context, ref, goal, palette),
                 onPreviousPeriod: _previousPeriodIndex(gradesState) != null
